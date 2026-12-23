@@ -1,4 +1,4 @@
-"""Mistura do som: narracao, efeitos, som dos clipes e musica que abaixa sozinha durante a fala."""
+"""Mistura do som: narracao, som dos clipes, e musica e efeitos que abaixam sozinhos durante a fala."""
 import json
 import re
 import subprocess
@@ -11,6 +11,7 @@ from .roteiro import simples
 
 EXTENSOES = {".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".webm"}
 ALVO_LUFS = -14.0                                # volume que TikTok, YouTube e Instagram usam como referencia
+NA_FALA = -9.0                                   # dB que a musica e os efeitos perdem enquanto alguem fala
 
 
 def sons():
@@ -60,7 +61,7 @@ def repetir_ate(x, n):
 
 
 def abaixar(n, falas, quanto_db, antes=0.18, depois=0.45):
-    """Volume da musica ao longo do tempo: 1 sem fala e quanto_db durante a fala, com rampas suaves."""
+    """Volume do fundo ao longo do tempo: 1 sem fala e quanto_db durante a fala, com rampas suaves."""
     passo = TAXA_SOM // 100
     m = n // passo + 2
     fala = np.zeros(m, np.float32)
@@ -75,10 +76,18 @@ def abaixar(n, falas, quanto_db, antes=0.18, depois=0.45):
     return decibeis(np.interp(np.arange(n) / passo, np.arange(m), db)).astype(np.float32)
 
 
+def ceder(x, inicio, fundo, ataque=0.15, passagem=0.25):
+    """Efeito que da lugar a voz. O ataque sai inteiro (a flecha bate forte); o resto segue o volume do fundo."""
+    g = fundo[int(round(inicio * TAXA_SOM)):][:len(x)]
+    quanto = np.clip((np.arange(len(g), dtype=np.float32) / TAXA_SOM - ataque) / passagem, 0, 1)
+    return x[:len(g)] * (g ** quanto)[:, None]
+
+
 def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_musica=0.5):
     """falas = [(wav, inicio, de, ate)], efeitos = [(caminho, inicio)], clipes = [(caminho, inicio, dur, corte)]."""
     n = int(round(dur * TAXA_SOM))
     mix = np.zeros((n, 2), np.float32)
+    fundo = abaixar(n, [(a, a + ate - de) for _, a, de, ate in falas], NA_FALA) if musica or efeitos else None
 
     def somar(x, inicio):
         i = int(round(inicio * TAXA_SOM))
@@ -93,7 +102,7 @@ def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_music
         if not len(m):
             raise Erro("A música escolhida não tem som que eu consiga ler. Escolha outra.")
         m = repetir_ate(nivelar(m, -31 + 18 * min(1.0, max(0.0, volume_musica))), n)
-        m = m * abaixar(n, [(a, a + ate - de) for _, a, de, ate in falas], -9.0)[:, None]
+        m = m * fundo[:, None]
         fim = min(n, int(1.6 * TAXA_SOM))
         m[n - fim:] *= (np.linspace(1, 0, fim, dtype=np.float32) ** 1.4)[:, None]
         comeco = min(n, int(0.25 * TAXA_SOM))
@@ -110,7 +119,7 @@ def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_music
     for caminho, inicio in efeitos:
         x = ler_som(caminho, 2, maximo=20)
         if len(x):
-            somar(nivelar(x, -21), inicio)
+            somar(ceder(nivelar(x, -21), inicio, fundo), inicio)
     lidas = {}
     for wav, inicio, de, ate in falas:
         if wav not in lidas:

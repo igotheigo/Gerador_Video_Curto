@@ -35,6 +35,23 @@ def test_efeito_no_instante_certo(tmp_path):
     assert abs(np.argmax(x > .01) / T - 1.25) < 0.005 and x[int(1.5 * T):].max() < .001
 
 
+def test_efeito_longo_nao_cobre_a_fala(tmp_path):
+    """Achado na demonstracao: a trombeta tocava quase tao alto quanto a voz e engolia palavras."""
+    gravar_wav(tmp_path / "fala.wav", tom(400, 2))
+    gravar_wav(tmp_path / "e.wav", tom(1500, 6))
+    som.misturar(tmp_path / "mix.wav", 8, [(tmp_path / "fala.wav", 1, 0, 2)], efeitos=[(tmp_path / "e.wav", 1)])
+    x = ler_som(tmp_path / "mix.wav", 2)
+    ataque, durante, depois = (forca(x[int(a * T):int(b * T)], 1500) for a, b in ((1.02, 1.12), (1.6, 2.8), (4.5, 6)))
+    assert ataque / depois > 0.93 and 0.3 < durante / depois < 0.42        # comeca inteiro, -9 dB na fala e volta
+    assert abs(20 * np.log10(depois * 2 ** .5) + 21) < 1                   # sem fala por perto, volume normal
+
+
+def test_efeito_no_fim_do_video(tmp_path):
+    gravar_wav(tmp_path / "e.wav", tom(900, 2))
+    som.misturar(tmp_path / "mix.wav", 2, [], efeitos=[(tmp_path / "e.wav", 1.9), (tmp_path / "e.wav", 2.5)])
+    assert len(ler_som(tmp_path / "mix.wav", 2)) == 2 * T
+
+
 def test_volume_final_das_redes(tmp_path):
     rng = np.random.default_rng(0)
     y = tom(300, 6, .05) + rng.normal(0, .01, 6 * T).astype(np.float32)

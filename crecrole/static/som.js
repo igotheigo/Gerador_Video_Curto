@@ -39,7 +39,7 @@ function vozes() {
   pintar(el, html`<h2>Quem narra</h2><fieldset class="opcoes"><legend class="so-leitor">Quem narra</legend>${MODOS.map(([m, nome, diz]) => html`<label><input type="radio" name="modo" value="${m}" ${m === v.modo ? cru('checked') : ''}><b>${nome}</b><span>${diz}</span></label>`)}</fieldset>
     ${v.modo === 'gravacao' ? html`<p class="nota">Abra cada cena para enviar a sua voz. ${H.d.cenas.filter((c) => c.gravacao).length} de ${H.d.cenas.length} já têm gravação.</p>` : ''}
     <div>${umaVoz(v.narrador, '')}${v.modo === 'narrador' ? '' : nomes.map((n) => umaVoz(v.personagens[n], n))}</div>
-    <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>A Microsoft não publicou licença para usar as vozes do Edge em vídeos que dão dinheiro. Para monetizar, prefira Dora, Alex, Santa ou a sua gravação.</p>
+    <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>Nenhum documento público da Microsoft diz se as vozes do Edge podem ser usadas em vídeos que dão dinheiro. Dora, Alex e Santa têm licença que permite uso comercial.</p>
     ${v.modo === 'narrador' && nomes.length ? html`<p class="leve">Personagens guardados: ${nomes.join(', ')}. As vozes deles valem no modo “Uma voz por personagem”.</p>` : ''}
     <form class="linha" id="f-nome"><label class="campo" style="flex:1;min-width:11rem"><span>Novo personagem</span><input type="text" maxlength="40" placeholder="Guarda" autocomplete="off"></label><button class="bt" style="align-self:end">Criar</button></form>
     <label class="campo"><span>Nomes difíceis de falar</span><textarea id="pronuncias" rows="3" placeholder="Crecrole = Crecróle">${Object.entries(v.pronuncias).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea></label>
@@ -86,7 +86,7 @@ function musica(lista) {
         <button class="bt menor quieto" data-ouvir="${x.arq}" aria-label="Ouvir ${x.nome}">${icone('toca')}</button><button class="bt menor quieto" data-tirar="${x.arq}" data-nome="${x.nome}" aria-label="Apagar ${x.nome}">${icone('lixo')}</button></li>`)}</ul>
     <div class="linha"><button class="bt" id="mais-musica">${icone('sobe')}Enviar música</button></div>
     ${m.arq ? html`<label class="campo"><span>Volume: <output>${Math.round(m.volume * 100)}%</output></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
-    <p class="leve mini">A música abaixa sozinha enquanto alguém fala e some no fim. Para ganhar dinheiro com o vídeo, use só música que você pode usar comercialmente.</p>`);
+    <p class="leve mini">A música e os efeitos abaixam sozinhos enquanto alguém fala. Para ganhar dinheiro com o vídeo, use só música que você pode usar comercialmente.</p>`);
   $$('[name=musica]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ musica: { arq: r.value || null } }); musica(lista); }); });
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}musicas/${b.dataset.ouvir}/ouvir`, b); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar música?', `“${b.dataset.nome}” sai de todas as histórias.`, 'Apagar')) tentar(async () => { const l = await api(`musicas/${b.dataset.tirar}`, { metodo: 'DELETE' }); if (H.d.musica.arq === b.dataset.tirar) await mudar({ musica: { arq: null } }); musica(l); }); }; });
