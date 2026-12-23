@@ -31,7 +31,7 @@ export function telaRoteiro(el) {
     const texto = t.value;
     guardado.textContent = 'Guardando…';
     indo = mudar({ roteiro: texto }).then(() => { enviado = texto; guardado.textContent = t.value === texto ? 'Guardado' : ''; if (t.isConnected) contas(); })
-      .catch((e) => { guardado.textContent = 'Não guardou'; recado(e.message, true); }).finally(() => { indo = null; });
+      .catch((e) => { guardado.textContent = 'Não guardou'; if (e.codigo !== 401) recado(e.message, true); }).finally(() => { indo = null; });
     return indo;
   };
   // Copia invisivel do texto atras do campo: numera as cenas, pinta as marcacoes e da a altura certa.
@@ -55,7 +55,8 @@ export function telaRoteiro(el) {
   $('#por-som').onclick = async () => { const [a, b] = [t.selectionStart, t.selectionEnd], s = await escolherSom(); t.focus(); t.setSelectionRange(a, b); if (s) por(` [som: ${s}]`); };
   const sair = () => guardar();
   addEventListener('pagehide', sair);
-  H.aoSair.push(() => { removeEventListener('pagehide', sair); return guardar(); });
+  addEventListener('dentro', sair);                       // a sessao tinha vencido: guarda agora o que ficou na tela
+  H.aoSair.push(() => { removeEventListener('pagehide', sair); removeEventListener('dentro', sair); return guardar(); });
   contas();
   espelhar();
 }

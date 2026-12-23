@@ -4,7 +4,7 @@ from pathlib import Path
 
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")    # o onnxruntime manda dados de uso para a Microsoft se ninguem desligar
 
-VERSAO = "1.0.0"
+VERSAO = "1.1.0"
 
 DADOS = Path(os.environ.get("CRECROLE_DADOS", "/data"))
 HISTORIAS = DADOS / "historias"
@@ -12,6 +12,7 @@ MUSICAS = DADOS / "musicas"
 SONS = DADOS / "sons"
 MODELOS = DADOS / "modelos"
 AMOSTRAS = DADOS / "amostras"
+CONTAS = DADOS / "contas"
 
 AQUI = Path(__file__).resolve().parent
 SONS_BASICOS = AQUI / "sons"
@@ -38,3 +39,4 @@ MINIMO_TIKTOK = 61.0
 def criar_pastas():
     for p in (HISTORIAS, MUSICAS, SONS, MODELOS, AMOSTRAS):
         p.mkdir(parents=True, exist_ok=True)
+    CONTAS.mkdir(mode=0o700, exist_ok=True)

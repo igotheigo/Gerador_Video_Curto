@@ -83,13 +83,13 @@ function musica(lista) {
   pintar(el, html`<h2>Música de fundo</h2><ul class="lista">
       <li><label class="marca"><input type="radio" name="musica" value="" ${m.arq ? '' : cru('checked')}>Sem música</label></li>
       ${lista.map((x) => html`<li><label class="marca"><input type="radio" name="musica" value="${x.arq}" ${x.arq === m.arq ? cru('checked') : ''}><span>${x.nome} <span class="leve mini">${minutos(x.dur)}</span></span></label>
-        <button class="bt menor quieto" data-ouvir="${x.arq}" aria-label="Ouvir ${x.nome}">${icone('toca')}</button><button class="bt menor quieto" data-tirar="${x.arq}" data-nome="${x.nome}" aria-label="Apagar ${x.nome}">${icone('lixo')}</button></li>`)}</ul>
+        <button class="bt menor quieto" data-ouvir="${x.arq}" aria-label="Ouvir ${x.nome}">${icone('toca')}</button>${x.tira ? html`<button class="bt menor quieto" data-tirar="${x.arq}" data-nome="${x.nome}" aria-label="Apagar ${x.nome}">${icone('lixo')}</button>` : ''}</li>`)}</ul>
     <div class="linha"><button class="bt" id="mais-musica">${icone('sobe')}Enviar música</button></div>
     ${m.arq ? html`<label class="campo"><span>Volume: <output>${Math.round(m.volume * 100)}%</output></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
     <p class="leve mini">A música e os efeitos abaixam sozinhos enquanto alguém fala. Para ganhar dinheiro com o vídeo, use só música que você pode usar comercialmente.</p>`);
   $$('[name=musica]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ musica: { arq: r.value || null } }); musica(lista); }); });
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}musicas/${b.dataset.ouvir}/ouvir`, b); });
-  $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar música?', `“${b.dataset.nome}” sai de todas as histórias.`, 'Apagar')) tentar(async () => { const l = await api(`musicas/${b.dataset.tirar}`, { metodo: 'DELETE' }); if (H.d.musica.arq === b.dataset.tirar) await mudar({ musica: { arq: null } }); musica(l); }); }; });
+  $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar música?', `“${b.dataset.nome}” sai das histórias de todo mundo que usa.`, 'Apagar')) tentar(async () => { const l = await api(`musicas/${b.dataset.tirar}`, { metodo: 'DELETE' }); if (H.d.musica.arq === b.dataset.tirar) await mudar({ musica: { arq: null } }); musica(l); }); }; });
   if ($('#volume')) { $('#volume').oninput = (e) => { $('output', e.target.parentElement).textContent = `${Math.round(e.target.value * 100)}%`; }; $('#volume').onchange = (e) => tentar(() => mudar({ musica: { volume: +e.target.value } })); }
   $('#mais-musica').onclick = (e) => mandar(e.currentTarget, 'musicas', async (r) => { await mudar({ musica: { arq: r.nova } }); musica(r.musicas); });
 }
@@ -106,8 +106,8 @@ async function mandar(b, caminho, depois) {
 function efeitos(lista) {
   const el = $('#s-sons');
   pintar(el, html`<h2>Efeitos sonoros</h2><p class="leve">Escreva <code>[som: nome]</code> no roteiro. Valem para todas as histórias.</p>
-    <ul class="lista">${lista.map((s) => html`<li><span>${s.nome}${s.basico ? '' : html` <span class="leve mini">seu</span>`}</span><button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button>
-      ${s.basico ? '' : html`<button class="bt menor quieto" data-tirar="${s.nome}" aria-label="Apagar ${s.nome}">${icone('lixo')}</button>`}</li>`)}</ul>
+    <ul class="lista">${lista.map((s) => html`<li><span>${s.nome}${s.basico ? '' : html` <span class="leve mini">enviado</span>`}</span><button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button>
+      ${!s.tira ? '' : html`<button class="bt menor quieto" data-tirar="${s.nome}" aria-label="Apagar ${s.nome}">${icone('lixo')}</button>`}</li>`)}</ul>
     <form class="linha" id="f-som"><label class="campo" style="flex:1;min-width:11rem"><span>Nome do som novo</span><input type="text" maxlength="40" placeholder="porta" autocomplete="off"></label><button class="bt" style="align-self:end">${icone('sobe')}Enviar som</button></form>`);
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}sons/${encodeURIComponent(b.dataset.ouvir)}/ouvir`, b); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar som?', `“${b.dataset.tirar}” deixa de tocar nas histórias que usam esse nome.`, 'Apagar')) tentar(async () => efeitos(await api(`sons/${encodeURIComponent(b.dataset.tirar)}`, { metodo: 'DELETE' }))); }; });
@@ -120,7 +120,7 @@ function legenda() {
   pintar(el, html`<h2>Legenda</h2><label class="marca"><input type="checkbox" id="ligada" ${g.ligada ? cru('checked') : ''}>Mostrar legenda no vídeo</label>
     ${g.ligada ? html`<div class="amostra-legenda" aria-hidden="true"><div>${T('cortou')} <span style="color:${cor}">${T('a corda')}</span></div></div>
       <fieldset class="cores"><legend class="so-leitor">Cor da palavra falada</legend>${Object.entries(dados.cores).map(([n, c]) => html`<label><input type="radio" name="cor" value="${n}" ${n === g.cor ? cru('checked') : ''}><i style="background:${c}"></i><span class="so-leitor">${NOMES_COR[n]}</span></label>`)}</fieldset>
-      <label class="campo"><span>Lugar</span><select id="posicao"><option value="baixo" ${g.posicao === 'baixo' ? cru('selected') : ''}>Embaixo, acima dos botões do TikTok</option><option value="meio" ${g.posicao === 'meio' ? cru('selected') : ''}>No meio</option></select></label>
+      <label class="campo"><span>Lugar</span><select id="posicao"><option value="meio" ${g.posicao === 'meio' ? cru('selected') : ''}>No meio, livre dos botões</option><option value="baixo" ${g.posicao === 'baixo' ? cru('selected') : ''}>Embaixo, os botões das redes podem cobrir</option></select></label>
       <label class="marca"><input type="checkbox" id="maiusculas" ${g.maiusculas ? cru('checked') : ''}>Tudo em maiúsculas</label>` : ''}`);
   const muda = (x) => tentar(async () => { await mudar({ legenda: x }); legenda(); });
   $('#ligada').onchange = (e) => muda({ ligada: e.target.checked });

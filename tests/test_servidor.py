@@ -18,8 +18,10 @@ def c(edge):
     os.environ["PYTHONPATH"] = f"{RAIZ}:{RAIZ}/tests/falso"
     from fastapi.testclient import TestClient
 
+    from crecrole import contas
     from crecrole.servidor import app
     with TestClient(app, base_url="http://100.80.17.50", headers={"X-Crecrole": "1"}) as cliente:
+        assert cliente.post("/api/comecar", json={"codigo": contas.codigo(), "nome": "Igor", "senha": "carcara do sertao"}).status_code == 200
         yield cliente
 
 
@@ -167,7 +169,7 @@ def test_distribuir(c):
 
 def test_sons_e_musicas(c):
     r = c.post("/api/sons?nome=Trovão Forte", files={"arquivo": ("x.wav", wav())}).json()
-    assert {"nome": "trovão forte", "basico": False} in r and {"nome": "coração", "basico": True} in r
+    assert {"nome": "trovão forte", "basico": False, "tira": True} in r and {"nome": "coração", "basico": True, "tira": False} in r
     assert c.get("/api/sons/trovão forte/ouvir").status_code == 200
     h = nova(c, "Um dois. [som: trovao forte] [som: coração] [som: nada]")
     c.post(f"/api/historias/{h['id']}/gerar", json={"tipo": "previa"})
@@ -273,5 +275,5 @@ def test_historia_nova_herda_as_vozes(c):
     h = nova(c, "Oi.")
     c.patch(f"/api/historias/{h['id']}", json={"voz": {"modo": "personagens", "personagens": {"Crecrole": {"voz": "local:alex", "vel": 5}}}, "legenda": {"cor": "verde"}})
     n = nova(c)
-    assert n["voz"]["personagens"]["Crecrole"]["vel"] == 5 and n["legenda"]["cor"] == "verde" and n["cor"] != h["cor"]
+    assert "dono" not in n and n["voz"]["personagens"]["Crecrole"]["vel"] == 5 and n["legenda"]["cor"] == "verde" and n["cor"] != h["cor"]
     assert json.dumps(n["cenas"]) == "[]" and n["musica"]["arq"] is None

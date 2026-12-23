@@ -14,11 +14,12 @@ import time
 import traceback
 from pathlib import Path
 
-from fastapi import Body, FastAPI, File, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, File, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import banco, midia, plano, som, voz
+from . import banco, contas, midia, plano, som, voz
 from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, SONS_BASICOS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
@@ -34,7 +35,24 @@ tempfile.tempdir = str(TMP)                          # envios grandes esperam no
 for _p in HISTORIAS.glob("**/.tmp-*"):
     _p.unlink(missing_ok=True)
 
-app = FastAPI(title="Crecrole", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def eu(req: Request):
+    return req.state.eu
+
+
+def so_a_minha(req: Request):
+    """Vale para toda rota com {hid}, sem precisar lembrar: a historia dos outros nao existe para voce, nem para o administrador."""
+    if "hid" in req.path_params and banco.ler(req.path_params["hid"]).get("dono") != req.state.eu["id"]:
+        raise NaoAchei("História não encontrada.")
+
+
+def chefe(req: Request):
+    if req.state.eu["papel"] != "admin":
+        raise contas.Fora("Só o administrador pode fazer isso.")
+
+
+app = FastAPI(title="Crecrole", docs_url=None, redoc_url=None, openapi_url=None, dependencies=[Depends(so_a_minha)])
 fila = Fila()
 
 
@@ -66,8 +84,13 @@ def nome_conhecido(host):
         return bool(re.fullmatch(r"[a-z0-9-]+", host)) or host.endswith(".ts.net") or host in NOMES
 
 
+ABERTAS = {"/", "/health", "/api/eu", "/api/entrar", "/api/comecar"}       # o resto todo exige sessao
+SEM_SENHA_PROPRIA = {"/api/senha", "/api/sair"}                            # o que da para fazer com a senha provisoria
+
+
 @app.middleware("http")
 async def porteiro(req: Request, seguir):
+    caminho = req.scope["path"]
     if not nome_conhecido(req.headers.get("host")):
         return JSONResponse({"erro": "Endereço não reconhecido."}, 421)
     if req.method not in ("GET", "HEAD"):
@@ -75,14 +98,24 @@ async def porteiro(req: Request, seguir):
             return JSONResponse({"erro": "Pedido recusado: abra pela página do Crecrole."}, 403)
         if int(req.headers.get("content-length") or 0) > MAX_ARQUIVO:
             return JSONResponse({"erro": f"Arquivo grande demais. O limite é {MAX_ARQUIVO >> 20} MB."}, 413)
+    if not caminho.startswith("/s/"):
+        try:
+            req.state.eu = await run_in_threadpool(contas.quem, req.cookies.get(contas.COOKIE))
+        except Erro as e:
+            return JSONResponse({"erro": str(e)}, 500)
+        if caminho not in ABERTAS:
+            if not req.state.eu:
+                return JSONResponse({"erro": "Entre com o seu nome e a sua senha."}, 401)
+            if req.state.eu["trocar"] and caminho not in SEM_SENHA_PROPRIA:
+                return JSONResponse({"erro": "Crie a sua senha para continuar."}, 401)
     r = await seguir(req)
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["Referrer-Policy"] = "no-referrer"
     r.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
                                             "style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
-    if req.url.path.startswith("/api/") and "cache-control" not in r.headers:
+    if caminho.startswith("/api/") and "cache-control" not in r.headers:
         r.headers["Cache-Control"] = "no-store"
-    elif req.url.path.startswith("/s/"):             # confere a cada visita se mudou: atualizacao aparece na hora
+    elif caminho.startswith("/s/"):             # confere a cada visita se mudou: atualizacao aparece na hora
         r.headers["Cache-Control"] = "no-cache"
     return r
 
@@ -97,7 +130,95 @@ async def _erro_de_disco(_req, e):
 
 @app.exception_handler(Erro)
 async def _erro(_req, e):
-    return JSONResponse({"erro": str(e)}, 404 if isinstance(e, NaoAchei) else 400)
+    return JSONResponse({"erro": str(e)}, e.codigo if isinstance(e, contas.Fora) else 404 if isinstance(e, NaoAchei) else 400)
+
+
+# ---------------------------------------------------------------- entrar e pessoas
+
+def ficha(u):
+    return {"id": u["id"], "nome": u["nome"], "admin": u["papel"] == "admin", "postar": u["postar"] or u["papel"] == "admin"}
+
+
+def lembrar(resp, req, token):
+    """O navegador guarda a sessao; nenhum JavaScript consegue ler."""
+    resp.set_cookie(contas.COOKIE, token, max_age=contas.DURA, httponly=True, samesite="lax",
+                    secure="https" in (req.url.scheme, req.headers.get("x-forwarded-proto")))
+
+
+@app.get("/api/eu")
+def quem_sou(req: Request, resp: Response):
+    u = req.state.eu
+    if u:
+        lembrar(resp, req, req.cookies[contas.COOKIE])       # empurra tambem o vencimento guardado no navegador
+        return {"estado": "trocar" if u["trocar"] else "dentro", "eu": ficha(u)}
+    return {"estado": "comecar" if contas.vazio() else "entrar", "eu": None}
+
+
+@app.post("/api/comecar")
+def comecar(req: Request, resp: Response, d: dict = Body(...)):
+    u, token = contas.comecar(d.get("codigo"), d.get("nome"), d.get("senha"))
+    banco.adotar(u["id"])
+    lembrar(resp, req, token)
+    return {"estado": "dentro", "eu": ficha(u)}
+
+
+@app.post("/api/entrar")
+def entrar(req: Request, resp: Response, d: dict = Body(...)):
+    u, token = contas.entrar(d.get("nome"), d.get("senha"))
+    lembrar(resp, req, token)
+    return {"estado": "trocar" if u["trocar"] else "dentro", "eu": ficha(u)}
+
+
+@app.post("/api/sair")
+def sair(req: Request, resp: Response, d: dict = Body({})):
+    contas.sair(req.cookies.get(contas.COOKIE), req.state.eu["id"] if d.get("todos") else None)
+    resp.delete_cookie(contas.COOKIE)
+    return {"ok": True}
+
+
+@app.post("/api/senha")
+def senha(req: Request, d: dict = Body(...)):
+    u = contas.trocar_senha(req.state.eu, d.get("atual"), d.get("nova"), req.cookies.get(contas.COOKIE))
+    return {"estado": "dentro", "eu": ficha(u)}
+
+
+def pessoa(u):
+    n, mb = banco.ocupa(u["id"])
+    return {**ficha(u), "ativo": u["ativo"], "entrou": u["entrou"], "historias": n, "mb": mb, "provisoria": u["trocar"],
+            "venceu": bool(u["vale"] and u["vale"] < time.time())}
+
+
+@app.get("/api/pessoas", dependencies=[Depends(chefe)])
+def pessoas():
+    return [pessoa(u) for u in contas.listar()]
+
+
+@app.post("/api/pessoas", dependencies=[Depends(chefe)])
+def nova_pessoa(d: dict = Body(...)):
+    u, prov = contas.criar(d.get("nome"), d.get("postar"))
+    return {"pessoa": pessoa(u), "senha": prov}
+
+
+@app.post("/api/pessoas/{uid}/senha", dependencies=[Depends(chefe)])
+def senha_provisoria(uid: str, quem: dict = Depends(eu)):
+    if uid == quem["id"]:
+        raise Erro("Para a sua conta, use “Trocar a minha senha”.")
+    u, prov = contas.nova_senha(uid)
+    return {"pessoa": pessoa(u), "senha": prov}
+
+
+@app.patch("/api/pessoas/{uid}", dependencies=[Depends(chefe)])
+def permitir(uid: str, d: dict = Body(...)):
+    return pessoa(contas.permitir(uid, d))
+
+
+@app.delete("/api/pessoas/{uid}", dependencies=[Depends(chefe)])
+def apagar_pessoa(uid: str):
+    contas.apagar(uid)
+    for h in banco.listar(uid):
+        fila.cancelar(historia=h["id"])
+        banco.apagar(h["id"])
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- o que a tela recebe
@@ -135,9 +256,9 @@ def mexer(hid, funcao, mudou=True):
 # ---------------------------------------------------------------- historias
 
 @app.get("/api/historias")
-def historias():
+def historias(quem: dict = Depends(eu)):
     lista = []
-    for h in banco.listar():
+    for h in banco.listar(quem["id"]):
         capa = next((f for c in h["cenas"] for f in (*c["imagens"], c["clipe"], c["fundo"]) if f), None)
         lista.append({"id": h["id"], "titulo": h["titulo"], "cor": h["cor"], "cenas": len(h["cenas"]),
                       "faltam": sum(1 for c in h["cenas"] if banco.falta(c)), "capa": capa and capa["arq"], "saidas": saidas(h),
@@ -146,8 +267,8 @@ def historias():
 
 
 @app.post("/api/historias")
-def criar(d: dict = Body(...)):
-    return vista(banco.nova(d.get("titulo")))
+def criar(d: dict = Body(...), quem: dict = Depends(eu)):
+    return vista(banco.nova(d.get("titulo"), quem["id"]))
 
 
 @app.get("/api/historias/{hid}")
@@ -201,22 +322,22 @@ def mudar_cena(hid: str, cid: str, d: dict = Body(...)):
 
 
 @app.post("/api/historias/{hid}/cenas/{cid}/arquivo")
-def enviar(hid: str, cid: str, papel: str = "auto", arquivo: UploadFile = File(...)):
+def enviar(hid: str, cid: str, papel: str = "auto", arquivo: UploadFile = File(...), quem: dict = Depends(eu)):
     banco.cena(banco.ler(hid), cid)                       # confere antes de gastar tempo com o arquivo
     M = banco.pasta(hid) / "midia"
     tmp = guardar_envio(arquivo)
     try:
-        ficha = midia.receber_som(tmp, arquivo.filename, M, 120) if papel == "gravacao" else \
+        novo = midia.receber_som(tmp, arquivo.filename, M, 120) if papel == "gravacao" else \
             midia.receber_visual(tmp, arquivo.filename, M)
     finally:
         tmp.unlink(missing_ok=True)
     try:
-        v = mexer(hid, lambda h: colocar(banco.cena(h, cid), papel, ficha, M))
+        v = mexer(hid, lambda h: colocar(banco.cena(h, cid), papel, novo, M))
     except Erro:
-        midia.apagar(M, ficha["arq"])
+        midia.apagar(M, novo["arq"])
         raise
     if papel.startswith("personagem"):
-        fila.pedir("recorte", hid, [ficha["arq"]])
+        fila.pedir("recorte", hid, [novo["arq"]], dono=quem["id"])
         v["trabalhos"] = fila.ver(hid)
     return v
 
@@ -358,7 +479,7 @@ def entregar(p, cache="private, no-cache", nome=None):
 # ---------------------------------------------------------------- gerar e baixar
 
 @app.post("/api/historias/{hid}/gerar")
-def gerar(hid: str, d: dict = Body(...)):
+def gerar(hid: str, d: dict = Body(...), quem: dict = Depends(eu)):
     h, tipo = banco.ler(hid), d.get("tipo")
     if tipo not in ("previa", "final"):
         raise Erro("Escolha prévia ou vídeo final.")
@@ -369,7 +490,7 @@ def gerar(hid: str, d: dict = Body(...)):
         if faltas:
             raise Erro(f"Falta completar {'a cena' if len(faltas) == 1 else 'as cenas'} {', '.join(faltas[:5])}"
                        + (f" e mais {len(faltas) - 5}." if len(faltas) > 5 else "."))
-    fila.pedir(tipo, hid, rev=h["rev"])
+    fila.pedir(tipo, hid, rev=h["rev"], dono=quem["id"])
     return {"trabalhos": fila.ver(hid)}
 
 
@@ -381,8 +502,10 @@ def trabalhos(hid: str):
 
 
 @app.delete("/api/trabalhos/{tid}")
-def cancelar(tid: str):
-    fila.cancelar(tid)
+def cancelar(tid: str, quem: dict = Depends(eu)):
+    hid = fila.historia_de(tid)
+    if hid and banco.ler(hid).get("dono") == quem["id"]:
+        fila.cancelar(tid)
     return {"ok": True}
 
 
@@ -426,23 +549,32 @@ def ouvir_amostra(nome: str):
     return entregar(AMOSTRAS / nome, "private, max-age=86400")
 
 
-# ---------------------------------------------------------------- sons e musicas
+# ---------------------------------------------------------------- sons e musicas: sao de todos; quem enviou ou o administrador apaga
+
+def pode_tirar(quem, dono):
+    return quem["papel"] == "admin" or (dono is not None and dono == quem["id"])
+
 
 @app.get("/api/sons")
-def lista_de_sons():
-    return [{"nome": som.rotulo(n, p), "basico": p.parent == SONS_BASICOS} for n, p in sorted(som.sons().items())]
+def lista_de_sons(quem: dict = Depends(eu)):
+    return [{"nome": som.rotulo(n, p), "basico": p.parent == SONS_BASICOS, "tira": p.parent != SONS_BASICOS and pode_tirar(quem, contas.dono_do_som(n))}
+            for n, p in sorted(som.sons().items())]
 
 
 @app.post("/api/sons")
-def enviar_som(nome: str = "", arquivo: UploadFile = File(...)):
+def enviar_som(nome: str = "", arquivo: UploadFile = File(...), quem: dict = Depends(eu)):
     n = re.sub(r"[^\w -]|_", " ", (nome or Path(midia.nome_original(arquivo.filename)).stem).lower())
     n = re.sub(r"\s+", " ", n).strip()[:40].strip(" -")
     if not simples(n):
         raise Erro("Dê um nome ao som, com letras ou números.")
+    ja = som.sons().get(simples(n))
+    if ja and not pode_tirar(quem, contas.dono_do_som(n) if ja.parent == SONS else None):
+        raise Erro(f"Já existe um som chamado “{n}”, usado por todos. Escolha outro nome.")
     tmp = guardar_envio(arquivo)
+    novo = Path(tempfile.mkdtemp(dir=TMP))
     try:
-        f = midia.receber_som(tmp, arquivo.filename, SONS / "novo")
-        origem = SONS / "novo" / f["arq"]
+        f = midia.receber_som(tmp, arquivo.filename, novo)
+        origem = novo / f["arq"]
         ext = origem.suffix if origem.suffix in som.EXTENSOES else ".mp3"
         if ext != origem.suffix:
             from .ferramentas import rodar
@@ -453,19 +585,23 @@ def enviar_som(nome: str = "", arquivo: UploadFile = File(...)):
             if velho.is_file() and simples(velho.stem) == simples(n):
                 velho.unlink()
         origem.replace(SONS / (n + ext))
+        contas.marcar_som(n, quem["id"])
     finally:
         tmp.unlink(missing_ok=True)
-        shutil.rmtree(SONS / "novo", ignore_errors=True)
-    return lista_de_sons()
+        shutil.rmtree(novo, ignore_errors=True)
+    return lista_de_sons(quem)
 
 
 @app.delete("/api/sons/{nome}")
-def tirar_som(nome: str):
+def tirar_som(nome: str, quem: dict = Depends(eu)):
     p = som.sons().get(simples(nome))
     if not p or p.parent != SONS:
         raise Erro("Esse som é básico ou já não existe mais.")
+    if not pode_tirar(quem, contas.dono_do_som(nome)):
+        raise contas.Fora("Só quem enviou este som ou o administrador pode apagar.")
     p.unlink()
-    return lista_de_sons()
+    contas.marcar_som(nome, None)
+    return lista_de_sons(quem)
 
 
 @app.get("/api/sons/{nome}/ouvir")
@@ -482,31 +618,34 @@ def _musicas():
 
 
 @app.get("/api/musicas")
-def lista_de_musicas():
-    return sorted(({"arq": k, **v} for k, v in _musicas().items()), key=lambda m: m["nome"].lower())
+def lista_de_musicas(quem: dict = Depends(eu)):
+    return sorted(({"arq": k, "nome": v["nome"], "dur": v["dur"], "tira": pode_tirar(quem, v.get("dono"))} for k, v in _musicas().items()),
+                  key=lambda m: m["nome"].lower())
 
 
 @app.post("/api/musicas")
-def enviar_musica(arquivo: UploadFile = File(...)):
+def enviar_musica(arquivo: UploadFile = File(...), quem: dict = Depends(eu)):
     tmp = guardar_envio(arquivo)
     try:
         f = midia.receber_som(tmp, arquivo.filename, MUSICAS)
     finally:
         tmp.unlink(missing_ok=True)
     with banco.trava:
-        gravar_json(MUSICAS / "lista.json", {**_musicas(), f["arq"]: {"nome": Path(f["nome"]).stem, "dur": f["dur"]}})
-    return {"nova": f["arq"], "musicas": lista_de_musicas()}
+        gravar_json(MUSICAS / "lista.json", {**_musicas(), f["arq"]: {"nome": Path(f["nome"]).stem, "dur": f["dur"], "dono": quem["id"]}})
+    return {"nova": f["arq"], "musicas": lista_de_musicas(quem)}
 
 
 @app.delete("/api/musicas/{arq}")
-def tirar_musica(arq: str):
+def tirar_musica(arq: str, quem: dict = Depends(eu)):
     with banco.trava:
         d = _musicas()
-        if d.pop(arq, None) is None:
+        if arq not in d:
             raise NaoAchei("Essa música já não existe mais.")
+        if not pode_tirar(quem, d.pop(arq).get("dono")):
+            raise contas.Fora("Só quem enviou esta música ou o administrador pode apagar.")
         midia.apagar(MUSICAS, arq)
         gravar_json(MUSICAS / "lista.json", d)
-    return lista_de_musicas()
+    return lista_de_musicas(quem)
 
 
 @app.get("/api/musicas/{arq}/ouvir")

@@ -38,7 +38,20 @@ certa daqui, confere os arquivos, monta o container (até 4 vCPUs e 4 GB), testa
 em `/opt/crecrole/app` e as histórias em `/opt/crecrole/dados`; atualizar não mexe nas histórias.
 
 Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d --build` e abra `http://127.0.0.1:8790`.
-**Não há senha:** publique só numa rede sua, como o Tailscale.
+
+## Usuários
+
+- **Primeiro acesso:** a instalação mostra um código no terminal. Com ele você cria a conta de administrador. Para ver o
+  código de novo: `docker exec crecrole python -m crecrole.contas codigo`.
+- **Outras pessoas:** o administrador cria o acesso na tela da conta e manda a senha provisória, que vale 7 dias e é
+  trocada na primeira entrada. Ele também pode suspender, criar outra senha ou apagar.
+- **Quem vê o quê:** cada pessoa só alcança as próprias histórias; nem o administrador abre as dos outros pela página.
+  Quem tem acesso ao servidor continua podendo ler os arquivos. Músicas e efeitos são de todos, e só quem enviou ou o
+  administrador apaga.
+- **Esqueceu a senha de administrador:** `docker exec crecrole python -m crecrole.contas senha igor`.
+
+As senhas ficam embaralhadas com scrypt em `dados/contas`. Mesmo com login, publique só numa rede sua, como o Tailscale:
+a página não usa https.
 
 ## O que ele usa
 

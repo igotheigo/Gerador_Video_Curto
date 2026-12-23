@@ -62,7 +62,7 @@ export function andamento(el) {
   }
   for (const t of ts) {
     const x = $(`[data-trabalho="${t.id}"]`, caixa);
-    $('.etapa', x).textContent = t.estado === 'espera' ? 'Na fila' : t.parte ? `${t.etapa}, ${Math.round(t.parte * 100)}%` : t.etapa;
+    $('.etapa', x).textContent = t.parte ? `${t.etapa}, ${Math.round(t.parte * 100)}%` : t.etapa;
     $('.barra i', x).style.setProperty('--p', t.parte);
     $('.barra', x).setAttribute('aria-valuenow', Math.round(t.parte * 100));
   }
