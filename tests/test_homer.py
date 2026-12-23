@@ -45,7 +45,7 @@ def test_poe_no_grupo_de_midia_sem_mexer_no_resto():
     a, b = BASE.split("\n"), novo.split("\n")
     i = next(k for k in range(len(a)) if a[k] != b[k])
     assert a[:i] == b[:i] and a[i:] == b[i + 5:]                          # so entrou um bloco de 5 linhas
-    assert b[i:i + 5] == ['      - name: "Crecrole"', f'        logo: "{U}/s/icone-192.png"', '        subtitle: "Gerador de videos curtos"',
+    assert b[i:i + 5] == ['      - name: "Crecrole"', f'        logo: "{U}/s/icone-192.png"', '        subtitle: "Gerador de vídeos curtos"',
                           f'        url: "{U}"', '        target: "_blank"']
     assert "\n\n  # ferramentas do servidor" in novo
     assert homer.mudar(novo, "por", U) == (None, "o cartao ja existe")
@@ -78,7 +78,7 @@ def test_grava_no_mesmo_arquivo_e_volta_atras_se_falhar(tmp_path, monkeypatch, c
     p.write_text(BASE)
     os.chmod(p, 0o640)
     antes = os.stat(p)
-    assert homer.principal("por", str(p), U) == 0 and "HOMER_OK Mdia" in capsys.readouterr().out
+    assert homer.principal("por", str(p), U) == 0 and "HOMER_OK Midia" in capsys.readouterr().out
     agora = os.stat(p)
     assert (antes.st_ino, antes.st_mode) == (agora.st_ino, agora.st_mode) and "Crecrole" in p.read_text()
     assert homer.principal("tirar", str(p), U) == 0 and p.read_text() == BASE
