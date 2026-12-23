@@ -1,11 +1,13 @@
 // Aba Cenas: lista, envio de varios arquivos e o editor de uma cena.
-import { $, $$, api, base, caixa, confirmar, cru, enviar, escolherArquivos, html, icone, pintar, plural, recado, segundos, tentar } from './nucleo.js';
+import { $, $$, api, base, caixa, confirmar, cru, enviar, escolherArquivos, esperar, html, icone, pintar, plural, recado, reguas, segundos, tentar } from './nucleo.js';
 import { H, mudarCena, receber } from './historia.js';
+import { gesto, Mola, naBorda, projetar, trilho } from './mola.js';
 
 const VISUAIS = 'image/*,video/*', FOTOS = 'image/png,image/jpeg,image/webp,image/*', SONS = 'audio/*,video/webm,video/mp4';
 const url = (arq, fim = '') => `${base}historias/${H.d.id}/midia/${arq}${fim}`;
 const mini = (f) => url(f.arq, '.mini.webp');
 const NOMES = { clipe: 'Clipe', poses: 'Poses', camadas: 'Fundo e personagem', imagem: 'Imagem' };
+const CURTOS = { ...NOMES, camadas: 'Personagem' };
 
 function miniatura(c) {
   const p = c.tipo === 'camadas' && c.personagens[0], a = c.ajustes;
@@ -18,11 +20,11 @@ function miniatura(c) {
 export function telaCenas(el) {
   const { d } = H;
   if (!d.cenas.length) {
-    pintar(el, html`<h2>Nenhuma cena ainda</h2><p>Escreva o roteiro primeiro. Cada linha dele vira uma cena aqui.</p><p><a class="bt forte" href="#/h/${d.id}/roteiro">Ir para o roteiro</a></p>`);
+    pintar(el, html`<div class="vazio-geral" style="padding-top:8dvh"><h2>Nenhuma cena ainda</h2><p class="leve">Escreva o roteiro primeiro. Cada linha dele vira uma cena aqui.</p><a class="bt forte" href="#/h/${d.id}/roteiro">Ir para o roteiro</a></div>`);
     return;
   }
   const faltam = d.cenas.filter((c) => c.falta).length;
-  pintar(el, html`<div class="linha" style="justify-content:space-between"><h2>${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} ${plural(faltam, 'cena', 'cenas')}` : 'Todas as cenas prontas'}</h2>
+  pintar(el, html`<div class="linha pontas"><h2>${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} ${plural(faltam, 'cena', 'cenas')}` : 'Todas as cenas prontas'}</h2>
       <button class="bt papel" id="varios">${icone('sobe')}Enviar vários arquivos</button></div>
     <p class="leve mini">Dê aos arquivos o número da cena: <code>08.mp4</code>, <code>12 fundo.png</code>, <code>12 personagem.png</code>. Várias imagens com o mesmo número viram poses.</p>
     <ol class="cenas">${d.cenas.map((c, i) => html`<li><a href="#/h/${d.id}/cenas/${c.id}"><span class="num">${i + 1}</span>${miniatura(c)}
@@ -41,14 +43,10 @@ async function enviarVarios() {
   const ok = await caixa(html`<h2>${vai.length ? `Enviar ${plural(vai.length, 'arquivo', 'arquivos')}?` : 'Nenhum arquivo tem lugar'}</h2>
     <ul class="lista">${vai.sort((a, b) => a.numero - b.numero).map((p) => html`<li><span>${p.nome}</span><span class="leve mini">Cena ${p.numero}, ${PAPEIS[p.papel]}</span></li>`)}</ul>
     ${sobra.length ? html`<p class="nota">Sem cena para ${sobra.map((p) => p.nome).join(', ')}. Confira o número no começo do nome.</p>` : ''}
-    <div class="fim"><button class="bt quieto" data-valor="">Voltar</button>${vai.length ? html`<button class="bt forte" data-valor="sim">Enviar</button>` : ''}</div>`);
+    <div class="fim"><button class="bt" data-valor="">Cancelar</button>${vai.length ? html`<button class="bt forte" data-valor="sim">Enviar</button>` : ''}</div>`);
   if (!ok) return;
   const porNome = new Map(arquivos.map((a) => [a.name, a])), falhas = [];
-  const d = $('#caixa');
-  pintar(d, html`<h2>Enviando</h2><p id="qual"></p><div class="barra"><i id="quanto"></i></div><p class="leve mini">Deixe esta página aberta até terminar.</p>`);
-  d.onclick = d.onclose = null;
-  d.oncancel = (e) => e.preventDefault();
-  d.showModal();
+  const { d, fim } = esperar(html`<h2>Enviando</h2><p id="qual" class="leve"></p><div class="barra" style="margin:.9rem 0"><i id="quanto"></i></div><p class="leve mini">Deixe esta página aberta até terminar.</p>`);
   for (const [i, p] of vai.entries()) {
     $('#qual', d).textContent = `${i + 1} de ${vai.length}: ${p.nome}`;
     try {
@@ -56,10 +54,9 @@ async function enviarVarios() {
         (q) => $('#quanto', d).style.setProperty('--p', (i + q) / vai.length)));
     } catch (e) { falhas.push(`${p.nome}: ${e.message}`); }
   }
-  d.oncancel = null;
-  d.close();
+  fim();
   if ($('#varios')) telaCenas($('#tela'));
-  if (falhas.length) await caixa(html`<h2>${plural(falhas.length, 'arquivo não foi', 'arquivos não foram')}</h2>${falhas.map((f) => html`<p class="nota erro">${f}</p>`)}<div class="fim"><button class="bt forte" data-valor="">Entendi</button></div>`);
+  if (falhas.length) await caixa(html`<h2>${plural(falhas.length, 'arquivo não foi', 'arquivos não foram')}</h2>${falhas.map((f) => html`<p class="nota erro">${f}</p>`)}<div class="fim"><button class="bt forte" data-valor="ok">Entendi</button></div>`);
   else recado(`${plural(vai.length, 'arquivo enviado', 'arquivos enviados')}.`);
 }
 
@@ -91,18 +88,26 @@ let MOVIMENTOS = null, girando = null;
 async function desenhar() {
   if (!MOVIMENTOS) MOVIMENTOS = (await tentar(() => api('vozes')))?.movimentos || {};
   if (!aberta) return;
+  const de = $('#tipos')?.molas;
   const { d } = H, c = cenaAtual(), i = d.cenas.indexOf(c), a = c.ajustes, tipo = c.tipo || 'imagem';
   const vizinha = (n, id, nome, ic) => d.cenas[n] ? html`<a class="bt quieto" id="${id}" href="#/h/${d.id}/cenas/${d.cenas[n].id}" aria-label="${nome}">${icone(ic)}</a>` : html`<span class="bt quieto" style="visibility:hidden">${icone(ic)}</span>`;
   pintar(aberta.el, html`<div class="cena-topo">${vizinha(i - 1, 'antes', 'Cena anterior', 'volta')}<h2>Cena ${i + 1} de ${d.cenas.length}</h2>${vizinha(i + 1, 'depois', 'Próxima cena', 'frente')}</div>
     <div class="editor"><div class="pilha junta"><div class="palco" id="palco"></div><p id="dica" class="leve mini" style="text-align:center"></p></div>
     <div class="pilha">
       <p class="frase">${c.falas.map((f, k) => html`${k ? ' ' : ''}${f.quem ? html`<b>${f.quem}: </b>` : ''}${f.texto}${f.marcas.map(([t, v]) => html` <mark>${rotulo(t, v)}</mark>`)}`)} <span class="leve mini">${segundos(c.dur)}</span></p>
-      <fieldset class="tipos"><legend class="so-leitor">O que vai nesta cena</legend>${Object.entries(NOMES).map(([t, nome]) => html`<label><input type="radio" name="tipo" value="${t}" ${t === tipo ? cru('checked') : ''}>${nome}</label>`)}</fieldset>
-      <div id="partes" class="pilha">${PARTES[tipo](c, a)}</div>
+      <fieldset><legend class="so-leitor">O que vai nesta cena</legend><div class="trilho" id="tipos">${Object.entries(CURTOS).map(([t, nome]) => html`<label><input type="radio" name="tipo" value="${t}" ${t === tipo ? cru('checked') : ''}>${nome}</label>`)}</div></fieldset>
+      <div id="partes" class="pilha folha">${PARTES[tipo](c, a)}</div>
       ${gravacao(c)}
     </div></div>`);
   montarPalco(c, tipo);
   ligar(c, tipo);
+  reguas(aberta.el);
+  dispatchEvent(new Event('scroll'));                     // o nome pequeno da barra confere se o grande esta a vista
+  moverTipos(de);
+}
+function moverTipos(de) {
+  const t = $('#tipos');
+  trilho(t, { itens: () => $$('label', t), atual: () => $('label:has(:checked)', t), escolher: (l) => $('input', l).click(), de });
 }
 const rotulo = (t, v) => t === 'som' ? `som: ${v}` : t === 'pausa' ? `pausa de ${segundos(v)}` : t === 'tremor' ? (v > 1 ? 'tremor forte' : v < 1 ? 'tremor leve' : 'tremor') : 'troca de pose';
 
@@ -144,7 +149,7 @@ function sobreClipe(c) {
 function gravacao(c) {
   const modo = H.d.voz.modo === 'gravacao';
   if (!modo && !c.gravacao) return '';
-  return html`<section class="pilha junta"><h3>Sua voz nesta cena</h3>
+  return html`<section class="pilha junta folha"><h3>Sua voz nesta cena</h3>
     ${modo ? '' : html`<p class="nota">Esta gravação está guardada, mas não é usada: a narração está em outro modo, em Voz e som.</p>`}
     ${c.gravacao ? html`<audio controls preload="none" src="${url(c.gravacao.arq)}" style="width:100%"></audio>` : html`<p class="leve">Sem gravação, uso a voz do narrador.</p>`}
     <div class="linha">${podeGravar() ? html`<button class="bt ${c.gravacao ? '' : 'forte'}" id="gravar">${icone('microfone')}${c.gravacao ? 'Gravar de novo' : 'Gravar'}</button>` : ''}
@@ -190,34 +195,54 @@ function girarPoses(img, fotos, vezes) {
 function posicionar(b, a) {
   Object.assign(b.style, { height: `${a.tam * 100}%`, left: `${a.x * 100}%`, bottom: `${(1 - a.y) * 100}%`, transform: `translateX(-50%) scaleX(${a.espelhar ? -1 : 1})` });
 }
+/** O personagem segue o dedo de onde foi pego. Perto do limite ele resiste; ao soltar fora dele, volta (cap. 2, 5 e 9). */
 function arrastar(p, b, c) {
-  b.onpointerdown = (e) => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    const r = p.getBoundingClientRect(), a = cenaAtual().ajustes, x0 = a.x - e.clientX / r.width, y0 = a.y - e.clientY / r.height;
-    const limite = (v, m, M) => Math.min(M, Math.max(m, v));
-    b.onpointermove = (m) => { a.x = limite(x0 + m.clientX / r.width, -0.3, 1.3); a.y = limite(y0 + m.clientY / r.height, 0.1, 1.6); posicionar(b, a); };
-    b.onpointerup = b.onpointercancel = () => { b.onpointermove = b.onpointerup = b.onpointercancel = null; salvar(c.id, { x: a.x, y: a.y }); };
-  };
+  const r = () => p.getBoundingClientRect(), mostra = () => posicionar(b, { ...cenaAtual().ajustes, x: x.valor / p.offsetWidth, y: y.valor / p.offsetHeight });
+  const x = new Mola(() => mostra()), y = new Mola(() => mostra());          // um eixo nao espera o outro
+  const lado = { x: [-0.3, 1.3], y: [0.1, 1.6] }, limite = (v, [m, M], t) => Math.min(M * t, Math.max(m * t, v));
+  let x0, y0;
+  Object.assign(x, { valor: c.ajustes.x * p.offsetWidth }); Object.assign(y, { valor: c.ajustes.y * p.offsetHeight });
+  gesto(b, {
+    comecar: () => { if (!x.andando && !y.andando) { const a = cenaAtual().ajustes; x.valor = a.x * r().width; y.valor = a.y * r().height; } x0 = x.valor; y0 = y.valor; x.por(x0); y.por(y0); },
+    mover: (dx, dy) => { const { width: w, height: h } = r(); x.por(naBorda(x0 + dx, lado.x[0] * w, lado.x[1] * w, w)); y.por(naBorda(y0 + dy, lado.y[0] * h, lado.y[1] * h, h)); },
+    soltar: (v) => {
+      const { width: w, height: h } = r(), a = cenaAtual().ajustes, fx = limite(x.valor, lado.x, w), fy = limite(y.valor, lado.y, h);
+      if (fx !== x.valor) x.ir(fx, { amort: 0.8, resp: 0.3, vel: v.x });
+      if (fy !== y.valor) y.ir(fy, { amort: 0.8, resp: 0.3, vel: v.y });
+      Object.assign(a, { x: fx / w, y: fy / h });
+      salvar(c.id, { x: a.x, y: a.y });
+    },
+  });
 }
-/** Imagem ou video maior que a tela: arrastar escolhe a parte que aparece. */
+/** Imagem ou video maior que a tela: arrastar escolhe a parte que aparece. Um empurrao desliza ate onde iria parar (cap. 6). */
 function enquadrar(p, c, el, f) {
   p.classList.add('arrasta');
   $('#dica').textContent = 'Arraste para escolher o que aparece.';
-  p.onpointerdown = (e) => {
-    e.preventDefault();
-    p.setPointerCapture(e.pointerId);
-    const r = p.getBoundingClientRect(), a = cenaAtual().ajustes, escala = Math.max(r.width / f.w, r.height / f.h);
-    const sx = f.w * escala - r.width, sy = f.h * escala - r.height, [x0, y0] = a.foco, limite = (v) => Math.min(1, Math.max(0, v));
-    p.onpointermove = (m) => { a.foco = [sx > 2 ? limite(x0 - (m.clientX - e.clientX) / sx) : x0, sy > 2 ? limite(y0 - (m.clientY - e.clientY) / sy) : y0]; el.style.objectPosition = `${a.foco[0] * 100}% ${a.foco[1] * 100}%`; };
-    p.onpointerup = p.onpointercancel = () => { p.onpointermove = p.onpointerup = p.onpointercancel = null; salvar(c.id, { foco: a.foco }); };
+  const sobra = () => { const { width: w, height: h } = p.getBoundingClientRect(), e = Math.max(w / f.w, h / f.h); return { w, h, x: Math.max(0, f.w * e - w), y: Math.max(0, f.h * e - h) }; };
+  const parte = (v, s) => (s > 2 ? Math.min(1, Math.max(0, -v / s)) : 0.5), alem = (v, s) => (v > 0 ? v : v < -s ? v + s : 0);
+  const mostra = () => { const s = sobra(); el.style.objectPosition = `${parte(x.valor, s.x) * 100}% ${parte(y.valor, s.y) * 100}%`; el.style.transform = `translate(${alem(x.valor, s.x)}px, ${alem(y.valor, s.y)}px)`; };
+  const x = new Mola(() => mostra()), y = new Mola(() => mostra());
+  let x0, y0;
+  p.quadro = {
+    comecar: () => { const s = sobra(), [fx, fy] = cenaAtual().ajustes.foco; if (!x.andando && !y.andando) { x.valor = -fx * s.x; y.valor = -fy * s.y; } x0 = x.valor; y0 = y.valor; x.por(x0); y.por(y0); },
+    mover: (dx, dy) => { const s = sobra(); x.por(naBorda(x0 + dx, -s.x, 0, s.w)); y.por(naBorda(y0 + dy, -s.y, 0, s.h)); },
+    soltar: (v) => {
+      const s = sobra(), a = cenaAtual().ajustes, para = (m, vel, t) => Math.min(0, Math.max(-t, m.valor + projetar(vel, 0.99))), fx = para(x, v.x, s.x), fy = para(y, v.y, s.y), fora = (m, t) => m.valor > 0 || m.valor < -t;
+      x.ir(fx, { amort: fora(x, s.x) ? 0.8 : 1, resp: 0.35, vel: v.x });
+      y.ir(fy, { amort: fora(y, s.y) ? 0.8 : 1, resp: 0.35, vel: v.y });
+      a.foco = [s.x > 2 ? parte(fx, s.x) : a.foco[0], s.y > 2 ? parte(fy, s.y) : a.foco[1]];
+      salvar(c.id, { foco: a.foco });
+    },
   };
+  if (p.ligado) return;                                   // o palco e refeito por dentro; o gesto fica
+  p.ligado = true;
+  gesto(p, { vale: () => p.classList.contains('arrasta'), comecar: () => p.quadro.comecar(), mover: (...m) => p.quadro.mover(...m), soltar: (v) => p.quadro.soltar(v) });
 }
 const salvar = (cid, ajustes) => tentar(() => mudarCena(cid, { ajustes }));
 
 function ligar(c, tipo) {
   const el = aberta.el, caminho = `historias/${H.d.id}/cenas/${c.id}/arquivo`;
-  $$('[name=tipo]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudarCena(c.id, { tipo: r.value }); desenhar(); }); });
+  $$('[name=tipo]', el).forEach((r) => { r.onchange = () => { moverTipos(); tentar(async () => { await mudarCena(c.id, { tipo: r.value }); desenhar(); }); }; });
   $$('[data-ajuste]', el).forEach((x) => {
     const campo = x.dataset.ajuste, ler = () => x.type === 'checkbox' ? x.checked : x.type === 'range' ? +x.value : x.value;
     if (x.type === 'range') x.oninput = () => { const a = cenaAtual().ajustes, b = $('.boneco'); $('output', x.parentElement).textContent = DIZ[campo](x.value); a[campo] = +x.value; if (b) posicionar(b, a); };
@@ -235,7 +260,7 @@ function ligar(c, tipo) {
     } finally { if (b.isConnected) { b.disabled = false; pintar(b, texto); } if (aberta?.cid === c.id) desenhar(); }
   }); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => {
-    if (!await confirmar('Tirar da cena?', 'O arquivo será apagado do servidor. O original continua no seu aparelho.', 'Tirar')) return;
+    if (!await confirmar('Apagar este arquivo?', 'Ele sai da cena e do servidor. O original continua no seu aparelho.', 'Apagar arquivo')) return;
     tentar(async () => { receber(await api(`${caminho}/${b.dataset.tirar}`, { metodo: 'DELETE' })); if (aberta) desenhar(); });
   }; });
   $$('[data-move]', el).forEach((b) => { b.onclick = () => tentar(async () => {

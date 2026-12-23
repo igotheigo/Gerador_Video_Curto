@@ -17,7 +17,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/som.py` | mistura, música e efeitos que abaixam na fala, volume em -14 LUFS |
 | `crecrole/trabalho.py` | faz um trabalho inteiro num processo à parte |
 | `crecrole/fila.py`, `servidor.py` | fila (um por vez) e rotas |
-| `crecrole/static/` | página, em módulos JS sem etapa de build |
+| `crecrole/static/` | página, em módulos JS sem etapa de build; `mola.js` tem as molas e os gestos |
 | `instalacao/` | instalador, cartão do Homer e gerador do bloco |
 
 ## Regras
@@ -38,7 +38,13 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Voz padrão é a do servidor (Kokoro, Apache-2.0): o Igor quer monetizar e nenhum documento público da Microsoft diz se as do Edge podem ser usadas assim. Manter o aviso na tela.
 - O `onnxruntime` vem com telemetria ligada; `ORT_DISABLE_TELEMETRY=1` (config.py e Dockerfile) desliga. Não tirar.
 - `sherpa-onnx` fica em 1.13.8: a série 2 tirou o fonetizador e o Kokoro deixa de falar português.
-- Visual: literatura de cordel (papel colorido, tinta azul-escura, capa em xilogravura). Um elemento marcante, o resto quieto.
+- **Visual: seguir à risca o `APPLE.md`** ([Pico_Cluster](https://github.com/igotheigo/Pico_Cluster/blob/main/APPLE.md)), pedido do Igor em 23/12/2026. Releia antes de mexer em qualquer tela e confira depois, capítulo por capítulo.
+  - Vidro só no que flutua: barra do alto, abas, janelas, menu e avisos. Nunca vidro sobre vidro. Conteúdo em `.folha`, sólida.
+  - Nada de movimento com tempo fixo no que o dedo toca: use `Mola` e `gesto` (`mola.js`). Sem quique; quique leve só depois de um gesto com embalo.
+  - O que entra por um lado sai pelo mesmo lado. Janela e menu nascem de onde a pessoa tocou.
+  - Dá para desfazer? Faça e ofereça **Desfazer** no aviso. Perguntar antes é só para o que não tem volta.
+  - Toda peça nova precisa funcionar com menos movimento, menos transparência, mais contraste e tema escuro.
+  - Letra do aparelho. Letra grande mais junta, pequena mais solta. Nada de `letter-spacing` igual para tudo.
 
 ## Publicar uma versão
 

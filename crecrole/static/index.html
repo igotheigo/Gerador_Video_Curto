@@ -4,17 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Crecrole</title>
-<link rel="icon" href="s/icone.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="s/icone-180.png">
-<link rel="manifest" href="s/manifest.webmanifest">
+<link rel="icon" href="s/icone.svg?v=@VERSAO@" type="image/svg+xml">
+<link rel="apple-touch-icon" href="s/icone-180.png?v=@VERSAO@">
+<link rel="manifest" href="s/manifest.webmanifest?v=@VERSAO@">
 <link rel="stylesheet" href="s/estilo.css?v=@VERSAO@">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="passaro" viewBox="40 80 440 390"><g fill="currentColor"><path d="M52 402c70-14 150-22 214-18 78 5 140 0 196-20v26c-60 20-122 26-198 22-66-4-142 4-212 18z"/><path d="M400 120c-14-30-46-46-80-40-28 5-48 24-56 52-10 36-40 60-70 88-36 34-62 78-84 128l-56 74 46-14 34-44-6 50 44-26 14-40c60 20 130 8 166-42 26-36 30-76 28-118-1-16 4-28 14-38 14 2 34-2 58-14-16-2-26-6-30-12z"/></g></symbol></svg>
 <main id="app"></main>
-<div id="recados" role="status" aria-live="polite"></div>
-<dialog id="caixa"></dialog>
+<nav id="abas" aria-label="Partes da história" hidden></nav>
+<div id="veu"></div>
+<dialog id="caixa" tabindex="-1" autofocus></dialog>
 <dialog id="porta" closedby="none" aria-label="Entrar no Crecrole"></dialog>
+<div id="menu" popover role="menu"></div>
+<div id="recados" popover="manual" role="status" aria-live="polite"></div>
 <noscript>Esta página precisa de JavaScript.</noscript>
 <script type="module" src="s/app.js?v=@VERSAO@"></script>
 </body>

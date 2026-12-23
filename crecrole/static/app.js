@@ -1,28 +1,44 @@
-// Rotas: "#/" = varal com as historias; "#/h/<id>/<aba>[/<cena>]" = uma historia; "#/conta" = senha e pessoas.
-import { $, api, GRAVURA, html, icone, pintar, tentar, recado, limparRecados, caixa, plural, minutos, base } from './nucleo.js';
+// Rotas: "#/" = as historias; "#/h/<id>/<aba>[/<cena>]" = uma historia; "#/conta" = senha, aparencia e pessoas.
+import { $, api, html, icone, PASSARO, pintar, tentar, recado, limparRecados, caixa, plural, minutos, base } from './nucleo.js';
 import { abrirHistoria, sairDaHistoria } from './historia.js';
 import { eu, porta } from './entrada.js';
 import { telaConta } from './conta.js';
+import { chegar } from './mola.js';
 
 const app = $('#app');
-let relogio;
+let relogio, fundura = 0;
 
+try { document.documentElement.classList.toggle('solido', localStorage.solido === '1'); } catch { /* navegador sem memoria */ }
+
+/** Entrar mais fundo vem da direita; voltar vem da esquerda. Sempre o caminho contrario (cap. 7). */
 async function rota() {
   clearTimeout(relogio);
-  const [, tela, id, aba, extra] = location.hash.split('/');
+  const [, tela, id, aba, extra] = location.hash.split('/'), funda = tela === 'h' && id ? 1 : tela === 'conta' ? 1 : 0;
+  const lado = Math.sign(funda - fundura);
+  fundura = funda;
   if (tela === 'h' && id) {
-    document.body.className = '';
-    try { await abrirHistoria(app, id, aba || 'roteiro', extra); } catch (e) { recado(e.message, true); if (e.codigo === 404) location.hash = '#/'; else falhou(e); }
+    try { await abrirHistoria(app, id, aba || 'roteiro', extra, lado); } catch (e) { recado(e.message, true); if (e.codigo === 404) location.hash = '#/'; else falhou(e); }
   } else {
     await sairDaHistoria();
     document.title = 'Crecrole';
-    document.body.className = '';
-    await (tela === 'conta' ? telaConta(app) : varal());
+    if (tela === 'conta') await telaConta(app); else await historias();
+    if (lado) { scrollTo(0, 0); chegar($('.corpo', app), lado); }
   }
+  rolar();
 }
 
+/** O vidro da barra e o nome pequeno aparecem conforme a pagina rola, sem salto. */
+function rolar() {
+  const alto = $('.alto', app), titulo = $('.corpo h1, #titulo-historia, .cena-topo h2', app);
+  if (!alto) return;
+  const de0a1 = (v) => Math.min(1, Math.max(0, v));
+  alto.style.setProperty('--rolou', de0a1(scrollY / 18));
+  alto.style.setProperty('--nome', titulo ? de0a1((alto.offsetHeight - titulo.getBoundingClientRect().bottom + 6) / 14) : 1);
+}
+addEventListener('scroll', rolar, { passive: true });
+
 function falhou(e, denovo = rota) {
-  pintar(app, html`<div class="corpo pilha"><h2>Não deu para abrir</h2><p>${e.message}</p><p><button class="bt" id="denovo">Tentar de novo</button></p></div>`);
+  pintar(app, html`<div class="corpo"><div class="vazio-geral"><h2>Não deu para abrir</h2><p class="leve">${e.message}</p><button class="bt forte" id="denovo">Tentar de novo</button></div></div>`);
   $('#denovo').onclick = denovo;
 }
 
@@ -34,28 +50,26 @@ function situacao(h) {
   return h.faltam ? `${plural(h.cenas, 'cena', 'cenas')}, ${h.faltam === 1 ? 'falta' : 'faltam'} ${h.faltam}` : `${plural(h.cenas, 'cena', 'cenas')}, falta gerar`;
 }
 
-async function varal() {
+async function historias() {
   let lista;
   try { lista = await api('historias'); } catch (e) { return falhou(e); }
   if (location.hash.split('/')[1]) return;
-  pintar(app, html`<header class="topo"><div class="marca-casa"><img src="s/icone.svg" alt=""><h1>Crecrole</h1></div>
-      <a class="bt quieto eu" href="#/conta" aria-label="Conta de ${eu.nome}">${icone('pessoa')}<span>${eu.nome}</span></a></header>
-    <ul class="varal">
-      <li><button class="folheto novo" id="nova">${icone('mais')}<strong>${lista.length ? 'Nova história' : 'Escreva a primeira história'}</strong></button></li>
-      ${lista.map((h) => html`<li><a class="folheto cor-${h.cor}" href="#/h/${h.id}/${h.cenas ? 'cenas' : 'roteiro'}">
-        <strong>${h.titulo}</strong>
-        <span class="gravura">${h.capa ? html`<img src="${base}historias/${h.id}/midia/${h.capa}.mini.webp" alt="" loading="lazy">` : GRAVURA}</span>
-        <small>${situacao(h)}</small></a></li>`)}
-    </ul>`);
+  pintar(app, html`<header class="alto"><span><img class="casa" src="s/icone.svg" alt=""></span><span class="nome">Histórias</span>
+      <span>${lista.length ? html`<button class="bt papel redondo" id="nova" aria-label="Nova história">${icone('mais')}</button>` : ''}<a class="bt eu" href="#/conta" aria-label="Conta de ${eu.nome}">${[...eu.nome][0].toUpperCase()}</a></span></header>
+    <div class="corpo">${lista.length ? html`<h1>Histórias</h1><ul class="historias">${lista.map((h) => html`<li><a class="historia cor-${h.cor}" href="#/h/${h.id}/${h.cenas ? 'cenas' : 'roteiro'}">
+        <span class="capa">${h.capa ? html`<img src="${base}historias/${h.id}/midia/${h.capa}.mini.webp" alt="" loading="lazy" draggable="false">` : PASSARO}</span>
+        <strong>${h.titulo}</strong><small class="leve">${situacao(h)}</small></a></li>`)}</ul>`
+      : html`<div class="vazio-geral"><img class="marca-casa" src="s/icone.svg" alt=""><h1>Sua primeira história</h1><p class="leve">Você escreve o roteiro e envia as imagens. O Crecrole narra, legenda e monta o vídeo.</p>
+        <button class="bt forte" id="nova">Escrever história</button></div>`}</div>`);
   $('#nova').onclick = nova;
-  if (lista.some((h) => h.trabalhos.length)) relogio = setTimeout(varal, 2500);
+  if (lista.some((h) => h.trabalhos.length)) relogio = setTimeout(async () => { await historias(); rolar(); }, 2500);
 }
 
 async function nova() {
   const titulo = await caixa(html`<h2>Nova história</h2><label class="campo"><span>Título</span>
-    <input type="text" id="titulo" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
-    <div class="fim"><button class="bt quieto" data-valor="">Voltar</button><button class="bt forte" id="criar">Criar história</button></div>`, (d) => {
-    const i = $('#titulo', d), fim = () => d.close(i.value.trim() || 'Sem título');
+    <input type="text" id="titulo" maxlength="80" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"></label>
+    <div class="fim"><button class="bt" data-valor="">Cancelar</button><button class="bt forte" id="criar">Criar história</button></div>`, (d, fechar) => {
+    const i = $('#titulo', d), fim = () => fechar(i.value.trim() || 'Sem título');
     i.focus();
     i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); fim(); } };
     $('#criar', d).onclick = fim;

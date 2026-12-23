@@ -1,6 +1,7 @@
 // Painel do video: previa, video final, andamento e download.
 import { $, $$, api, base, html, icone, mb, pintar, segundos, tentar } from './nucleo.js';
 import { H, vigiar } from './historia.js';
+import { trilho } from './mola.js';
 
 const qualVer = {};               // historia -> 'previa' | 'final' escolhido pelo Igor
 const ativo = (t) => t.estado === 'espera' || t.estado === 'fazendo';
@@ -15,8 +16,8 @@ export function painelVideo(el) {
   const s = ver && d.saidas[ver], faltam = d.cenas.map((c, i) => c.falta && i + 1).filter(Boolean), indo = doVideo().filter(ativo);
   const erro = doVideo().filter((t) => t.estado === 'erro').at(-1), semErro = !erro || indo.length || (novo && novo.feito > erro.pedido);
   const chave = `${d.id}/${ver}/${s?.feito}`, mesmo = el.dataset.chave === chave && $('video', el);
-  const antigo = mesmo ? $('.tela', el) : null;           // nao recarrega o video que esta tocando
-  pintar(el, html`${d.saidas.previa && final ? html`<div class="linha" role="group" aria-label="Qual vídeo ver">${[['previa', 'Prévia'], ['final', 'Vídeo final']].map(([v, nome]) => html`<button class="bt menor ${v === ver ? 'forte' : ''}" data-ver="${v}" aria-pressed="${v === ver}">${nome}</button>`)}</div>` : ''}
+  const de = $('#qual-video')?.molas, antigo = mesmo ? $('.tela', el) : null;           // nao recarrega o video que esta tocando
+  pintar(el, html`${d.saidas.previa && final ? html`<div class="trilho" id="qual-video" role="group" aria-label="Qual vídeo ver">${[['previa', 'Prévia'], ['final', 'Vídeo final']].map(([v, nome]) => html`<button data-ver="${v}" aria-pressed="${v === ver}">${nome}</button>`)}</div>` : ''}
     <div class="tela">${s ? html`<video controls playsinline preload="metadata" src="${base}historias/${d.id}/${ver}.mp4?v=${s.feito}"></video>` : html`<p>${d.cenas.length ? 'Gere uma prévia para ver o ritmo. Ela funciona mesmo antes de ter as imagens.' : 'O vídeo aparece aqui.'}</p>`}</div>
     ${s ? html`<div class="saltos" role="group" aria-label="Ir para a cena">${s.inicios.map((t, i) => html`<button data-ir="${t}" aria-label="Ir para a cena ${i + 1}">${i + 1}</button>`)}</div>` : ''}
     ${s && !s.atual && !indo.length ? html`<p class="nota">Você mudou a história depois ${ver === 'final' ? 'deste vídeo' : 'desta prévia'}. Gere de novo para ver as mudanças.</p>` : ''}
@@ -43,6 +44,8 @@ export function painelVideo(el) {
     painelVideo(el);
     vigiar();
   }); });
+  const q = $('#qual-video');
+  if (q) trilho(q, { itens: () => $$('button', q), atual: () => $('[aria-pressed=true]', q), escolher: (b) => b.click(), de });
   desenhado = '';
   andamento(el);
 }
