@@ -1,8 +1,8 @@
 # Crecrole - instala ou atualiza o gerador de videos na VM. Cole tudo e de Enter.
 bash <<'INSTALAR'
 # Crecrole - instalacao e atualizacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=480ed33c9bda05f6b43b32147a29535da2c107a6
-RESUMO=8dbce09fc9e4b111ef7fbc53f5e2aed08d51e2e923a0189059fd1c385b447233
+REV=cec28ea436e0afe17974de1a53ccdfef1f53bc70
+RESUMO=c9fc8b8d7c162c9ba69ac94af4ab3ee8218e846aba8305e4801507c939ff15ef
 REPO=igotheigo/Gerador_Video_Curto
 IP=${CR_IP:-100.80.17.50}
 BASE=${CR_BASE:-/opt/crecrole}
@@ -125,13 +125,16 @@ else
   echo "-- 2/5 e 3/5: esta versao ja esta instalada e respondendo"
 fi
 
-echo "-- 4/5 testando um video e a voz da Microsoft dentro do container"
+echo "-- 4/5 testando video, vozes e recorte (na primeira vez baixa uns 600 MB de modelos do GitHub)"
 docker exec crecrole python -m crecrole.teste < /dev/null > "$TMP/teste.log" 2>&1
 if grep -q '^VIDEO_OK' "$TMP/teste.log"; then :; else
   echo "ERRO: o teste de video falhou:"; tail -5 "$TMP/teste.log"
   if [ "$FAZER" = 1 ]; then desfazer; else exit 1; fi
 fi
-if grep -q '^VOZ_OK' "$TMP/teste.log"; then VOZ=1; else VOZ=0; fi
+FALHAS=$(grep -E '^(LOCAL|RECORTE)_FALHOU' "$TMP/teste.log" | sed 's/^LOCAL_FALHOU/   vozes do servidor:/; s/^RECORTE_FALHOU/   recorte:/' | cut -c1-190)
+grep -E '^(VIDEO|LOCAL|RECORTE)_OK' "$TMP/teste.log" | sed 's/^VIDEO_OK/   video:/; s/^LOCAL_OK/   vozes do servidor:/; s/^RECORTE_OK/   recorte:/'
+if grep -q '^EDGE_OK' "$TMP/teste.log"; then echo "   vozes da Microsoft: respondendo"
+else echo "   vozes da Microsoft: nao responderam a esta VM agora (sao opcionais)"; fi
 
 echo "-- 5/5 cartao no Homer"
 HC=$(docker ps --format '{{.Names}} {{.Image}}' < /dev/null | awk '$2 ~ /(^|\/)homer(:|@|$)/ {print $1; exit}')
@@ -155,11 +158,10 @@ fi
 echo "   $DIZH"
 
 echo
-if [ "$VOZ" = 1 ]; then echo "PRONTO: Crecrole no ar em $URL"; else
-  echo "ATENCAO: Crecrole no ar em $URL, mas a voz da Microsoft nao respondeu a esta VM:"
-  grep '^VOZ_' "$TMP/teste.log" | tail -1 | sed 's/^VOZ_[A-Z]* /   /' | cut -c1-190
-  echo "   O resto funciona. Use as vozes sem internet (Dora, Alex, Santa) ou a sua gravacao."; fi
-echo "Conferido: arquivos (sha256), pagina respondendo, video de teste 1080x1920$( [ "$VOZ" = 1 ] && echo ', voz com o tempo de cada palavra')."
+if [ -z "$FALHAS" ]; then echo "PRONTO: Crecrole no ar em $URL"; else
+  echo "ATENCAO: Crecrole no ar em $URL, mas uma parte falhou no teste:"; echo "$FALHAS"
+  echo "   Ele tenta de novo no primeiro uso. Se repetir, me mande este texto."; fi
+echo "Conferido: arquivos (sha256), pagina respondendo e os testes acima."
 echo
 echo "Para desfazer:"
 if [ "$NOVO" = 1 ] || { [ "$CARTAO" = 1 ] && [ -z "$COPIA" ]; }; then
