@@ -18,6 +18,7 @@ const DESENHOS = {
   toca: 'M8 5.2v13.6L18.6 12z', para: 'M8.5 6v12M15.5 6v12', sobe: 'M12 15V4M7.5 8.5L12 4l4.5 4.5M5 14.5V19h14v-4.5', baixa: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14',
   fecha: 'M6.5 6.5l11 11M17.5 6.5l-11 11', certo: 'M5 12.8l4.5 4.5L19 7.5', microfone: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21',
   opcoes: 'M6 12h.01M12 12h.01M18 12h.01', roteiro: 'M5 6h14M5 10.5h14M5 15h14M5 19.5h8', cenas: 'M4 6.5h11v14H4zM7.5 3.5H20v13.5',
+  relogio: 'M12 3.8a8.2 8.2 0 1 0 0 16.4a8.2 8.2 0 0 0 0-16.4zM12 7.8V12l2.8 2',
   som: 'M5 10v4M9 6.5v11M13 9v6M17 4.5v15M21 10v4', video: 'M4 5.5h16v13H4zM10 9.3v5.4l4.6-2.7z',
 };
 const PONTOS = new Set(['opcoes']);
@@ -67,7 +68,7 @@ export function recado(texto, erro = false, acao = null) {
   const area = $('#recados'), d = document.createElement('div');
   pintar(d, html`<span>${texto}</span>${acao ? html`<button class="bt menor quieto">${acao.nome}</button>` : ''}`);
   d.classList.toggle('erro', erro);
-  if (!erro) for (const x of $$('#recados > .erro')) if (x.textContent === texto) x.sair();
+  for (const x of $$('#recados > .erro')) if (!erro || x.textContent === texto) x.sair();        // deu certo: o erro de antes ja era
   area.append(d);
   area.hidePopover?.();
   area.showPopover?.();                              // volta para a frente ate das janelas
@@ -111,6 +112,7 @@ function abrirJanela(decidir, presa) {
   J = { d, mola: J?.mola || Object.assign(new Mola(mostrar), { precisao: 0.002 }), decidir, presa };
   d.classList.remove('saindo');
   if (!d.open) d.showModal();
+  d.focus({ preventScroll: true });                    // nenhum campo abre o teclado sozinho
   d.scrollTop = 0;
   J.alto = d.offsetHeight + 24;
   if (nova) {
@@ -185,8 +187,8 @@ export function menu(botao, itens) {
   m.onkeydown = (e) => { const l = $$('button', m), i = l.indexOf(document.activeElement), n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); l.at((i + n) % l.length).focus(); } };
   $('button', m).focus({ focusVisible: false });
 }
-export const confirmar = async (titulo, texto, botao, perigo = true) => (await caixa(html`<h2>${titulo}</h2><p>${texto}</p>
-  <div class="fim"><button class="bt" data-valor="">Cancelar</button><button class="bt ${perigo ? 'perigo' : 'forte'}" data-valor="sim">${botao}</button></div>`)) === 'sim';
+export const confirmar = async (titulo, texto, botao, perigo = true, volta = 'Cancelar') => (await caixa(html`<h2>${titulo}</h2><p>${texto}</p>
+  <div class="fim"><button class="bt" data-valor="">${volta}</button><button class="bt ${perigo ? 'perigo' : 'forte'}" data-valor="sim">${botao}</button></div>`)) === 'sim';
 /** A parte cheia da regua acompanha o dedo. */
 export const encher = (x) => x.style.setProperty('--v', `${(x.value - x.min) / (x.max - x.min) * 100}%`);
 export function reguas(onde) { $$('input[type=range]', onde).forEach((x) => { encher(x); x.addEventListener('input', () => encher(x)); }); }

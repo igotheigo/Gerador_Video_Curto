@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-PRIORIDADE = {"recorte": 0, "previa": 1, "final": 2}
+PRIORIDADE = {"postar": -1, "recorte": 0, "previa": 1, "final": 2}     # postagem tem hora: passa na frente
 
 
 class Fila:
@@ -36,6 +36,12 @@ class Fila:
     def ver(self, historia=None):
         with self.cond:
             return [self._ver(t) for t in self.trabalhos.values() if historia in (None, t["historia"])]
+
+    def cancelar_um(self, tipo, historia, args):
+        with self.cond:
+            alvo = [t["id"] for t in self.trabalhos.values() if (t["tipo"], t["historia"], t["args"]) == (tipo, historia, list(args))]
+        for tid in alvo:
+            self.cancelar(tid)
 
     def historia_de(self, tid):
         with self.cond:

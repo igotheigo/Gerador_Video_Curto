@@ -1,8 +1,10 @@
-// Rotas: "#/" = as historias; "#/h/<id>/<aba>[/<cena>]" = uma historia; "#/conta" = senha, aparencia e pessoas.
+// Rotas: "#/" = as historias; "#/h/<id>/<aba>[/<cena>]" = uma historia; "#/conta" = senha, aparencia e pessoas; "#/redes" = Buffer.
 import { $, api, html, icone, PASSARO, pintar, tentar, recado, limparRecados, caixa, plural, minutos, base } from './nucleo.js';
 import { abrirHistoria, sairDaHistoria } from './historia.js';
 import { eu, porta } from './entrada.js';
 import { telaConta } from './conta.js';
+import { telaRedes } from './redes.js';
+import { dia } from './agendar.js';
 import { chegar } from './mola.js';
 
 const app = $('#app');
@@ -13,7 +15,7 @@ try { document.documentElement.classList.toggle('solido', localStorage.solido ==
 /** Entrar mais fundo vem da direita; voltar vem da esquerda. Sempre o caminho contrario (cap. 7). */
 async function rota() {
   clearTimeout(relogio);
-  const [, tela, id, aba, extra] = location.hash.split('/'), funda = tela === 'h' && id ? 1 : tela === 'conta' ? 1 : 0;
+  const [, tela, id, aba, extra] = location.hash.split('/'), funda = tela === 'h' && id ? 1 : tela === 'conta' ? 1 : tela === 'redes' ? 2 : 0;
   const lado = Math.sign(funda - fundura);
   fundura = funda;
   if (tela === 'h' && id) {
@@ -21,7 +23,7 @@ async function rota() {
   } else {
     await sairDaHistoria();
     document.title = 'Crecrole';
-    if (tela === 'conta') await telaConta(app); else await historias();
+    if (tela === 'conta') await telaConta(app); else if (tela === 'redes' && eu.admin) await telaRedes(app); else await historias();
     if (lado) { scrollTo(0, 0); chegar($('.corpo', app), lado); }
   }
   rolar();
@@ -46,6 +48,7 @@ function situacao(h) {
   const t = h.trabalhos[0];
   if (t) return t.estado === 'espera' ? 'Na fila' : `${t.etapa}…`;
   if (!h.cenas) return 'Sem roteiro ainda';
+  if (h.agendada) return h.agendada * 1000 > Date.now() ? `Sai ${dia(h.agendada)}` : 'Conferir postagem';
   if (h.saidas.final?.atual) return `Vídeo pronto, ${minutos(h.saidas.final.dur)}`;
   return h.faltam ? `${plural(h.cenas, 'cena', 'cenas')}, ${h.faltam === 1 ? 'falta' : 'faltam'} ${h.faltam}` : `${plural(h.cenas, 'cena', 'cenas')}, falta gerar`;
 }
@@ -53,7 +56,7 @@ function situacao(h) {
 async function historias() {
   let lista;
   try { lista = await api('historias'); } catch (e) { return falhou(e); }
-  if (location.hash.split('/')[1]) return;
+  if (['h', 'conta'].includes(location.hash.split('/')[1])) return;
   pintar(app, html`<header class="alto"><span><img class="casa" src="s/icone.svg" alt=""></span><span class="nome">Histórias</span>
       <span>${lista.length ? html`<button class="bt papel redondo" id="nova" aria-label="Nova história">${icone('mais')}</button>` : ''}<a class="bt eu" href="#/conta" aria-label="Conta de ${eu.nome}">${[...eu.nome][0].toUpperCase()}</a></span></header>
     <div class="corpo">${lista.length ? html`<h1>Histórias</h1><ul class="historias">${lista.map((h) => html`<li><a class="historia cor-${h.cor}" href="#/h/${h.id}/${h.cenas ? 'cenas' : 'roteiro'}">

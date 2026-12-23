@@ -3,6 +3,7 @@
     python -m crecrole.trabalho final <historia>      video 1080x1920, 30 quadros por segundo
     python -m crecrole.trabalho previa <historia>     versao pequena e rapida, aceita cenas sem imagem
     python -m crecrole.trabalho recorte <historia> <arquivo>
+    python -m crecrole.trabalho postar <historia> <postagem>   envia o video ao Buffer e agenda em cada rede
     python -m crecrole.trabalho amostra '<pedido em json>' <saida>
 
 O andamento sai em linhas JSON: {"etapa", "feito", "total"}, e no fim {"pronto": {...}} ou {"erro": "..."}.
@@ -17,7 +18,7 @@ import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from . import banco, plano, recorte, som, voz
+from . import banco, plano, postagem, recorte, som, voz
 from .cena import montar
 from .config import CPUS, FORMATOS, MUSICAS, criar_pastas
 from .ferramentas import Erro, avisar, examinar, gravando, gravar_json, gravar_wav, rodar
@@ -157,6 +158,8 @@ def principal(args):
             avisar(etapa="Recortando o personagem")
             recorte.recortar(pasta / args[2], recorte_de(pasta, {"arq": args[2]}))
             avisar(pronto={})
+        elif args[0] == "postar":
+            postagem.enviar(args[1], args[2])
         elif args[0] == "amostra":
             amostra(args[1], args[2])
         else:

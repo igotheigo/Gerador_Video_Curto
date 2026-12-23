@@ -7,6 +7,7 @@ export async function telaConta(app) {
   pintar(app, html`<header class="alto"><a class="bt quieto volta" href="#/">${icone('volta')}Histórias</a><span class="nome">${eu.nome}</span><span></span></header>
     <div class="corpo estreito"><h1 style="margin-bottom:1.1rem">${eu.nome}</h1><div class="secoes">
       <section class="pilha">
+        ${eu.admin ? html`<a class="folha rente atalho" href="#/redes">Redes sociais<span class="leve mini">Buffer e postagens</span></a>` : ''}
         <details class="ajuda folha rente"><summary>Trocar a minha senha</summary><form class="pilha junta" id="f-senha">
           <input type="text" name="nome" value="${eu.nome}" autocomplete="username" hidden>${campoSenha('atual', 'Senha atual')}${campoSenha('nova', 'Senha nova', true)}${medida}
           <div><button class="bt forte">Trocar senha</button></div></form></details>
@@ -40,7 +41,7 @@ async function listar() {
         <button class="bt quieto redondo" data-mais aria-label="Mais opções de ${p.nome}" aria-haspopup="menu" aria-expanded="false">${icone('opcoes')}</button></div>
       <label class="marca"><input type="checkbox" data-ativo ${p.ativo ? cru('checked') : ''}>Pode entrar</label>
       <label class="marca"><input type="checkbox" data-postar ${p.postar ? cru('checked') : ''}>Pode postar nas redes</label></li>`)}</ul>
-      <p class="leve mini">“Pode postar nas redes” começa a valer quando o agendamento chegar ao Crecrole. As postagens vão sair nas suas contas.</p>` : ''}`);
+      <p class="leve mini">Quem tem “Pode postar nas redes” agenda vídeos nas suas contas. Você vê e cancela tudo em Redes sociais.</p>` : ''}`);
   $('#f-pessoa').onsubmit = (e) => { e.preventDefault(); const nome = $('input', e.target).value; tentar(async () => { await convite(await api('pessoas', { metodo: 'POST', corpo: { nome } })); await listar(); }); };
   $$('.pessoas > li', el).forEach((li) => {
     const p = outras.find((x) => x.id === li.dataset.id), mudar = (corpo) => tentar(async () => { await api(`pessoas/${p.id}`, { metodo: 'PATCH', corpo }); await listar(); return true; }).then((ok) => ok || (listar(), false));

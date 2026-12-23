@@ -2,10 +2,11 @@
 import { $, $$, api, base, html, icone, mb, pintar, segundos, tentar } from './nucleo.js';
 import { H, vigiar } from './historia.js';
 import { trilho } from './mola.js';
+import { painelEnvios } from './agendar.js';
 
 const qualVer = {};               // historia -> 'previa' | 'final' escolhido pelo Igor
 const ativo = (t) => t.estado === 'espera' || t.estado === 'fazendo';
-const doVideo = () => H.d.trabalhos.filter((t) => t.tipo !== 'recorte');
+const doVideo = () => H.d.trabalhos.filter((t) => t.tipo === 'previa' || t.tipo === 'final');
 let desenhado = '';
 
 export function painelVideo(el) {
@@ -30,7 +31,8 @@ export function painelVideo(el) {
       <button class="bt ${final?.atual ? '' : 'forte'}" data-gerar="final" ${faltam.length || !d.cenas.length ? 'disabled' : ''}>Gerar vídeo final</button>
       ${final && !final.atual ? baixar(d, final) : ''}</div>
     ${faltam.length ? html`<p class="leve mini">Para o vídeo final, complete ${faltam.length === 1 ? 'a cena' : 'as cenas'} ${lista(faltam)}.</p>` : ''}
-    ${s && s.dur < d.minimo ? html`<p class="nota">Este vídeo tem ${segundos(s.dur)}. O TikTok só paga por vídeos com mais de 1 minuto.</p>` : ''}`);
+    ${s && s.dur < d.minimo ? html`<p class="nota">Este vídeo tem ${segundos(s.dur)}. O TikTok só paga por vídeos com mais de 1 minuto.</p>` : ''}
+    <section id="envios" class="pilha"></section>`);
   el.dataset.chave = chave;
   if (antigo) $('.tela', el).replaceWith(antigo);
   const v = $('video', el);
@@ -48,6 +50,7 @@ export function painelVideo(el) {
   if (q) trilho(q, { itens: () => $$('button', q), atual: () => $('[aria-pressed=true]', q), escolher: (b) => b.click(), de });
   desenhado = '';
   andamento(el);
+  painelEnvios($('#envios', el));
 }
 const baixar = (d, f) => html`<a class="bt ${f.atual ? 'forte' : ''}" href="${base}historias/${d.id}/final.mp4?baixar=1" download>${icone('baixa')}Baixar vídeo final, ${mb(f.mb)}</a>`;
 const lista = (ns) => { const x = ns.slice(0, 8), fim = ns.length > 8 ? ` e mais ${ns.length - 8}` : ''; return fim ? x.join(', ') + fim : x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : `${x[0]}`; };
