@@ -1,0 +1,533 @@
+"""Pagina web e rotas. So recebe pedidos, guarda e consulta: tudo que pesa vai para a fila."""
+import errno
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from pathlib import Path
+
+from fastapi import Body, FastAPI, File, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import banco, midia, plano, som, voz
+from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, SONS_BASICOS, VERSAO, criar_pastas
+from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
+from .fila import Fila
+from .legenda import CORES
+from .movimento import MOVIMENTOS
+from .roteiro import simples
+
+criar_pastas()
+TMP = DADOS / "tmp"
+shutil.rmtree(TMP, ignore_errors=True)
+TMP.mkdir()
+tempfile.tempdir = str(TMP)                          # envios grandes esperam no disco dos dados, nao no do container
+for _p in HISTORIAS.glob("**/.tmp-*"):
+    _p.unlink(missing_ok=True)
+
+app = FastAPI(title="Crecrole", docs_url=None, redoc_url=None, openapi_url=None)
+fila = Fila()
+
+
+def rotina():
+    """Uma vez por dia: atualiza a lista de vozes e apaga cenas montadas ha mais de 10 dias (sao refeitas se precisar)."""
+    while True:
+        deu = voz.atualizar_vozes()
+        velho = time.time() - 10 * 86400
+        for p in HISTORIAS.glob("*/cache/cenas/*.mp4"):
+            try:
+                if p.stat().st_mtime < velho:
+                    p.unlink()
+            except OSError:
+                pass
+        time.sleep(86400 if deu else 3600)
+
+
+threading.Thread(target=rotina, daemon=True, name="rotina").start()
+NOMES = {n.strip().lower() for n in os.environ.get("CRECROLE_NOMES", "").split(",") if n.strip()}
+
+
+def nome_conhecido(host):
+    """So atende por IP, localhost, nome curto ou *.ts.net: um site de fora nao consegue se passar por este endereco."""
+    host = re.sub(r":\d+$", "", (host or "").lower()).strip("[]")
+    try:
+        ipaddress.ip_address(host)
+        return True
+    except ValueError:
+        return bool(re.fullmatch(r"[a-z0-9-]+", host)) or host.endswith(".ts.net") or host in NOMES
+
+
+@app.middleware("http")
+async def porteiro(req: Request, seguir):
+    if not nome_conhecido(req.headers.get("host")):
+        return JSONResponse({"erro": "Endereço não reconhecido."}, 421)
+    if req.method not in ("GET", "HEAD"):
+        if req.headers.get("x-crecrole") != "1":     # outro site aberto no navegador nao consegue mandar este cabecalho
+            return JSONResponse({"erro": "Pedido recusado: abra pela página do Crecrole."}, 403)
+        if int(req.headers.get("content-length") or 0) > MAX_ARQUIVO:
+            return JSONResponse({"erro": f"Arquivo grande demais. O limite é {MAX_ARQUIVO >> 20} MB."}, 413)
+    r = await seguir(req)
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["Referrer-Policy"] = "no-referrer"
+    r.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
+                                            "style-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+    if req.url.path.startswith("/api/") and "cache-control" not in r.headers:
+        r.headers["Cache-Control"] = "no-store"
+    elif req.url.path.startswith("/s/"):             # confere a cada visita se mudou: atualizacao aparece na hora
+        r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
+@app.exception_handler(OSError)
+async def _erro_de_disco(_req, e):
+    traceback.print_exception(e)
+    if e.errno == errno.ENOSPC:
+        return JSONResponse({"erro": "O disco do servidor está cheio. Apague histórias antigas ou libere espaço."}, 507)
+    return JSONResponse({"erro": f"O servidor não conseguiu ler ou gravar um arquivo ({e.strerror or type(e).__name__})."}, 500)
+
+
+@app.exception_handler(Erro)
+async def _erro(_req, e):
+    return JSONResponse({"erro": str(e)}, 404 if isinstance(e, NaoAchei) else 400)
+
+
+# ---------------------------------------------------------------- o que a tela recebe
+
+def vista(h):
+    raiz = banco.pasta(h["id"])
+    r = plano.resumo_da_historia(h, raiz / "cache" / "voz")
+    cenas = []
+    for i, c in enumerate(h["cenas"]):
+        cenas.append({**{k: c[k] for k in ("id", "texto", "imagens", "fundo", "clipe", "gravacao", "ajustes")},
+                      "personagens": [{**f, "recortado": midia.recorte_de(raiz / "midia", f).exists()} for f in c["personagens"]],
+                      "tipo": banco.tipo_de(c), "falta": banco.falta(c), "dur": r["durs"][i] if i < len(r["durs"]) else 0,
+                      "falas": r["falas"][i] if i < len(r["falas"]) else []})
+    return {**{k: h[k] for k in ("id", "titulo", "cor", "roteiro", "rev", "voz", "musica", "legenda")}, "cenas": cenas,
+            "dur": r["dur"], "medida": r["medida"], "avisos": r["avisos"], "sugestoes": r["sugestoes"], "minimo": MINIMO_TIKTOK,
+            "guardadas": len(h["guardadas"]), "saidas": saidas(h), "trabalhos": fila.ver(h["id"])}
+
+
+def saidas(h):
+    s = {}
+    for f in ("previa", "final"):
+        d = ler_json(banco.pasta(h["id"]) / "saida" / f"{f}.json")
+        s[f] = {**d, "atual": d["rev"] == h["rev"]} if d else None
+    return s
+
+
+def mexer(hid, funcao, mudou=True):
+    with banco.trava:
+        h = banco.ler(hid)
+        funcao(h)
+        banco.salvar(h, mudou)
+        return vista(h)
+
+
+# ---------------------------------------------------------------- historias
+
+@app.get("/api/historias")
+def historias():
+    lista = []
+    for h in banco.listar():
+        capa = next((f for c in h["cenas"] for f in (*c["imagens"], c["clipe"], c["fundo"]) if f), None)
+        lista.append({"id": h["id"], "titulo": h["titulo"], "cor": h["cor"], "cenas": len(h["cenas"]),
+                      "faltam": sum(1 for c in h["cenas"] if banco.falta(c)), "capa": capa and capa["arq"], "saidas": saidas(h),
+                      "trabalhos": [t for t in fila.ver(h["id"]) if t["estado"] in ("espera", "fazendo")]})
+    return lista
+
+
+@app.post("/api/historias")
+def criar(d: dict = Body(...)):
+    return vista(banco.nova(d.get("titulo")))
+
+
+@app.get("/api/historias/{hid}")
+def uma(hid: str):
+    return vista(banco.ler(hid))
+
+
+@app.delete("/api/historias/{hid}")
+def tirar(hid: str):
+    banco.pasta(hid)
+    fila.cancelar(historia=hid)
+    banco.apagar(hid)
+    return {"ok": True}
+
+
+@app.patch("/api/historias/{hid}")
+def mudar(hid: str, d: dict = Body(...)):
+    def f(h):
+        if "titulo" in d:
+            h["titulo"] = banco.limpar_titulo(d["titulo"])
+        if "roteiro" in d:
+            texto = str(d["roteiro"])
+            if len(texto) > MAX_ROTEIRO:
+                raise Erro(f"O roteiro passou de {MAX_ROTEIRO} letras. Divida em mais de uma história.")
+            banco.trocar_roteiro(h, texto)
+        if "voz" in d:
+            banco.ajustar_voz(h, d["voz"])
+        if "legenda" in d:
+            x, g = d["legenda"], h["legenda"]
+            g.update({k: bool(x[k]) for k in ("ligada", "maiusculas") if k in x})
+            if x.get("cor") in CORES:
+                g["cor"] = x["cor"]
+            if x.get("posicao") in ("baixo", "meio"):
+                g["posicao"] = x["posicao"]
+        if "musica" in d:
+            x, m = d["musica"], h["musica"]
+            if "arq" in x:
+                if x["arq"] is not None and x["arq"] not in _musicas():
+                    raise Erro("Essa música não existe mais.")
+                m["arq"] = x["arq"]
+            if "volume" in x:
+                m["volume"] = round(min(1.0, max(0.0, banco._num(x["volume"]))), 3)
+    return mexer(hid, f, mudou=set(d) != {"titulo"})
+
+
+# ---------------------------------------------------------------- cenas e arquivos
+
+@app.patch("/api/historias/{hid}/cenas/{cid}")
+def mudar_cena(hid: str, cid: str, d: dict = Body(...)):
+    return mexer(hid, lambda h: banco.ajustar_cena(banco.cena(h, cid), d))
+
+
+@app.post("/api/historias/{hid}/cenas/{cid}/arquivo")
+def enviar(hid: str, cid: str, papel: str = "auto", arquivo: UploadFile = File(...)):
+    banco.cena(banco.ler(hid), cid)                       # confere antes de gastar tempo com o arquivo
+    M = banco.pasta(hid) / "midia"
+    tmp = guardar_envio(arquivo)
+    try:
+        ficha = midia.receber_som(tmp, arquivo.filename, M, 120) if papel == "gravacao" else \
+            midia.receber_visual(tmp, arquivo.filename, M)
+    finally:
+        tmp.unlink(missing_ok=True)
+    try:
+        v = mexer(hid, lambda h: colocar(banco.cena(h, cid), papel, ficha, M))
+    except Erro:
+        midia.apagar(M, ficha["arq"])
+        raise
+    if papel.startswith("personagem"):
+        fila.pedir("recorte", hid, [ficha["arq"]])
+        v["trabalhos"] = fila.ver(hid)
+    return v
+
+
+def colocar(c, papel, f, M):
+    if papel == "gravacao":
+        trocar_um(c, "gravacao", f, M)
+        return
+    tipo = f.pop("tipo")
+    if papel in ("imagem", "pose", "fundo", "personagem", "personagem_novo") and tipo != "imagem":
+        raise Erro(f"“{f['nome']}” é um vídeo. Aqui vai uma imagem PNG, JPG ou WEBP.")
+    if papel == "clipe" and tipo != "clipe":
+        raise Erro(f"“{f['nome']}” é uma imagem. Aqui vai um vídeo MP4, MOV ou WEBM.")
+    if papel == "auto":
+        papel = "clipe" if tipo == "clipe" else "pose" if c["imagens"] else "imagem"
+    if papel == "clipe":
+        trocar_um(c, "clipe", f, M)
+        c["ajustes"]["inicio"] = 0.0
+        c["tipo"] = "clipe"
+    elif papel == "fundo":
+        trocar_um(c, "fundo", f, M)
+        c["tipo"] = "camadas"
+    elif papel in ("personagem", "personagem_novo"):
+        if papel == "personagem_novo":
+            for x in c["personagens"]:
+                midia.apagar(M, x["arq"])
+            c["personagens"] = []
+        if len(c["personagens"]) >= 12:
+            raise Erro("Cada cena aceita até 12 poses do personagem.")
+        c["personagens"].append(f)
+        c["tipo"] = "camadas"
+    elif papel == "imagem":
+        for x in c["imagens"]:
+            midia.apagar(M, x["arq"])
+        c["imagens"], c["tipo"] = [f], "imagem"
+    elif papel == "pose":
+        if len(c["imagens"]) >= 12:
+            raise Erro("Cada cena aceita até 12 poses.")
+        c["imagens"].append(f)
+        c["tipo"] = "poses" if len(c["imagens"]) > 1 or c["tipo"] == "poses" else "imagem"
+    else:
+        raise Erro("Não sei onde colocar esse arquivo.")
+
+
+def trocar_um(c, campo, f, M):
+    if c[campo]:
+        midia.apagar(M, c[campo]["arq"])
+    c[campo] = f
+
+
+@app.delete("/api/historias/{hid}/cenas/{cid}/arquivo/{arq}")
+def tirar_arquivo(hid: str, cid: str, arq: str):
+    def f(h):
+        c = banco.cena(h, cid)
+        if arq not in [x["arq"] for x in banco.fichas(c)]:
+            raise NaoAchei("Esse arquivo já não existe mais.")
+        for lista in ("imagens", "personagens"):
+            c[lista] = [x for x in c[lista] if x["arq"] != arq]
+        for campo in ("fundo", "clipe", "gravacao"):
+            if c[campo] and c[campo]["arq"] == arq:
+                c[campo] = None
+        if not (c["imagens"] or c["personagens"] or c["fundo"] or c["clipe"]):
+            c["tipo"] = ""
+        elif c["tipo"] == "poses" and len(c["imagens"]) == 1:
+            c["tipo"] = "imagem"
+        midia.apagar(banco.pasta(hid) / "midia", arq)
+    return mexer(hid, f)
+
+
+@app.post("/api/historias/{hid}/distribuir")
+def distribuir(hid: str, d: dict = Body(...)):
+    """Diz para qual cena vai cada arquivo, pelo nome: 08.mp4, 8-1.png, cena 12 fundo.png. Sem numero: cenas vazias, em ordem."""
+    h = banco.ler(hid)
+    return distribuir_nomes([str(n) for n in d.get("nomes", [])][:300], [bool(banco.falta(c)) for c in h["cenas"]],
+                            [c["id"] for c in h["cenas"]])
+
+
+RE_NUMERO = re.compile(r"^(?:cena|scene|c)?[\s_\-]*0*(\d{1,2})(?!\d)(?=$|[\s_\-.,()a-z])", re.I)
+
+
+def ordem_natural(s):
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", simples(s))]
+
+
+def distribuir_nomes(nomes, vazias, ids):
+    saida, soltos, tomadas = [], [], set()
+    for nome in sorted(nomes, key=ordem_natural):
+        base = simples(Path(nome).stem)
+        video = Path(nome).suffix.lower() in (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
+        audio = Path(nome).suffix.lower() in midia.AUDIOS
+        m = RE_NUMERO.match(base)
+        n = int(m[1]) if m else 0
+        resto = base[m.end():] if m else base
+        papel = ("gravacao" if audio else "clipe" if video else "fundo" if re.search(r"fundo|cenario|background|\bbg\b", resto) else
+                 "personagem" if re.search(r"personagem|boneco|recorte|character|\bchar\b", resto) else "pose")
+        if 1 <= n <= len(ids):
+            saida.append({"nome": nome, "cena": ids[n - 1], "numero": n, "papel": papel})
+            tomadas.add(n - 1)
+        elif m:
+            saida.append({"nome": nome, "cena": None, "numero": n, "papel": papel})
+        else:
+            soltos.append((nome, papel if papel in ("clipe", "gravacao") else "imagem"))
+    livres = [i for i, v in enumerate(vazias) if v and i not in tomadas]
+    for nome, papel in soltos:
+        i = livres.pop(0) if livres else None
+        saida.append({"nome": nome, "cena": ids[i] if i is not None else None, "numero": i + 1 if i is not None else None, "papel": papel})
+    primeiro = {"pose": "imagem", "personagem": "personagem_novo"}      # o 1o do lote troca o que havia; os outros sao poses
+    vistos = set()
+    for x in saida:
+        if x["cena"] and x["papel"] in primeiro and (x["cena"], x["papel"]) not in vistos:
+            vistos.add((x["cena"], x["papel"]))
+            x["papel"] = primeiro[x["papel"]]
+    return saida
+
+
+def guardar_envio(arquivo):
+    fd, nome = tempfile.mkstemp(dir=TMP, suffix=Path(midia.nome_original(arquivo.filename)).suffix[:8])
+    with os.fdopen(fd, "wb") as f:
+        shutil.copyfileobj(arquivo.file, f, 1 << 20)
+        if f.tell() == 0:
+            Path(nome).unlink()
+            raise Erro("O arquivo chegou vazio. Tente enviar de novo.")
+    return Path(nome)
+
+
+@app.get("/api/historias/{hid}/midia/{arq}")
+def ver_midia(hid: str, arq: str):
+    if not re.fullmatch(r"[0-9a-f]{10}\.[a-z0-9]{2,5}(\.mini\.webp|\.recorte\.png)?", arq):
+        raise NaoAchei("Arquivo não encontrado.")
+    return entregar(banco.pasta(hid) / "midia" / arq, "private, max-age=31536000, immutable")
+
+
+def entregar(p, cache="private, no-cache", nome=None):
+    if not Path(p).is_file():
+        raise NaoAchei("Arquivo não encontrado.")
+    return FileResponse(p, headers={"Cache-Control": cache}, filename=nome)
+
+
+# ---------------------------------------------------------------- gerar e baixar
+
+@app.post("/api/historias/{hid}/gerar")
+def gerar(hid: str, d: dict = Body(...)):
+    h, tipo = banco.ler(hid), d.get("tipo")
+    if tipo not in ("previa", "final"):
+        raise Erro("Escolha prévia ou vídeo final.")
+    if not h["cenas"]:
+        raise Erro("O roteiro está vazio. Escreva pelo menos uma linha.")
+    if tipo == "final":
+        faltas = [f"{n} ({banco.falta(c)})" for n, c in enumerate(h["cenas"], 1) if banco.falta(c)]
+        if faltas:
+            raise Erro(f"Falta completar {'a cena' if len(faltas) == 1 else 'as cenas'} {', '.join(faltas[:5])}"
+                       + (f" e mais {len(faltas) - 5}." if len(faltas) > 5 else "."))
+    fila.pedir(tipo, hid, rev=h["rev"])
+    return {"trabalhos": fila.ver(hid)}
+
+
+@app.get("/api/historias/{hid}/trabalhos")
+def trabalhos(hid: str):
+    h = banco.ler(hid)
+    return {"trabalhos": fila.ver(hid), "saidas": saidas(h), "rev": h["rev"],
+            "recortados": [f["arq"] for c in h["cenas"] for f in c["personagens"] if midia.recorte_de(banco.pasta(hid) / "midia", f).exists()]}
+
+
+@app.delete("/api/trabalhos/{tid}")
+def cancelar(tid: str):
+    fila.cancelar(tid)
+    return {"ok": True}
+
+
+@app.get("/api/historias/{hid}/{tipo}.mp4")
+def baixar(hid: str, tipo: str, baixar: int = 0):
+    if tipo not in ("previa", "final"):
+        raise NaoAchei("Arquivo não encontrado.")
+    nome = re.sub(r"[^\w -]", "", banco.ler(hid)["titulo"]).strip()[:60] or "video"
+    return entregar(banco.pasta(hid) / "saida" / f"{tipo}.mp4", nome=f"{nome}{' (previa)' if tipo == 'previa' else ''}.mp4" if baixar else None)
+
+
+# ---------------------------------------------------------------- vozes
+
+@app.get("/api/vozes")
+def lista_de_vozes():
+    return {"vozes": voz.vozes(), "movimentos": MOVIMENTOS, "cores": {k: "#%02x%02x%02x" % v for k, v in CORES.items()},
+            "versao": VERSAO}
+
+
+@app.post("/api/vozes/amostra")
+def amostra(d: dict = Body(...)):
+    v = banco._voz(d)
+    texto = " ".join(str(d.get("texto") or "Naquela tarde, a estrada estava vazia e o vento levantava poeira.").split())[:200]
+    pedido = json.dumps({**v, "falado": texto.split()}, ensure_ascii=False, sort_keys=True)
+    arq = AMOSTRAS / (hashlib.sha256(pedido.encode()).hexdigest()[:20] + ".mp3")
+    if not arq.exists():
+        r = subprocess.run([sys.executable, "-m", "crecrole.trabalho", "amostra", pedido, str(arq)], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, timeout=900)
+        fim = json.loads(r.stdout.decode().strip().split("\n")[-1] or "{}")
+        if not arq.exists():
+            raise Erro(fim.get("erro") or "Não consegui gerar a amostra dessa voz.")
+        for velho in sorted(AMOSTRAS.glob("*.mp3"), key=lambda p: p.stat().st_mtime)[:-60]:
+            velho.unlink(missing_ok=True)
+    return {"url": f"api/amostras/{arq.name}"}
+
+
+@app.get("/api/amostras/{nome}")
+def ouvir_amostra(nome: str):
+    if not re.fullmatch(r"[0-9a-f]{20}\.mp3", nome):
+        raise NaoAchei("Arquivo não encontrado.")
+    return entregar(AMOSTRAS / nome, "private, max-age=86400")
+
+
+# ---------------------------------------------------------------- sons e musicas
+
+@app.get("/api/sons")
+def lista_de_sons():
+    return [{"nome": som.rotulo(n, p), "basico": p.parent == SONS_BASICOS} for n, p in sorted(som.sons().items())]
+
+
+@app.post("/api/sons")
+def enviar_som(nome: str = "", arquivo: UploadFile = File(...)):
+    n = re.sub(r"[^\w -]|_", " ", (nome or Path(midia.nome_original(arquivo.filename)).stem).lower())
+    n = re.sub(r"\s+", " ", n).strip()[:40].strip(" -")
+    if not simples(n):
+        raise Erro("Dê um nome ao som, com letras ou números.")
+    tmp = guardar_envio(arquivo)
+    try:
+        f = midia.receber_som(tmp, arquivo.filename, SONS / "novo")
+        origem = SONS / "novo" / f["arq"]
+        ext = origem.suffix if origem.suffix in som.EXTENSOES else ".mp3"
+        if ext != origem.suffix:
+            from .ferramentas import rodar
+            rodar(["-i", origem, "-vn", "-c:a", "libmp3lame", "-q:a", 3, origem.with_suffix(".mp3")])
+            origem.unlink()
+            origem = origem.with_suffix(".mp3")
+        for velho in SONS.iterdir():
+            if velho.is_file() and simples(velho.stem) == simples(n):
+                velho.unlink()
+        origem.replace(SONS / (n + ext))
+    finally:
+        tmp.unlink(missing_ok=True)
+        shutil.rmtree(SONS / "novo", ignore_errors=True)
+    return lista_de_sons()
+
+
+@app.delete("/api/sons/{nome}")
+def tirar_som(nome: str):
+    p = som.sons().get(simples(nome))
+    if not p or p.parent != SONS:
+        raise Erro("Esse som é básico ou já não existe mais.")
+    p.unlink()
+    return lista_de_sons()
+
+
+@app.get("/api/sons/{nome}/ouvir")
+def ouvir_som(nome: str):
+    p = som.sons().get(simples(nome))
+    if not p:
+        raise NaoAchei("Som não encontrado.")
+    return entregar(p)
+
+
+def _musicas():
+    d = ler_json(MUSICAS / "lista.json", {})
+    return {k: v for k, v in d.items() if (MUSICAS / k).exists()}
+
+
+@app.get("/api/musicas")
+def lista_de_musicas():
+    return sorted(({"arq": k, **v} for k, v in _musicas().items()), key=lambda m: m["nome"].lower())
+
+
+@app.post("/api/musicas")
+def enviar_musica(arquivo: UploadFile = File(...)):
+    tmp = guardar_envio(arquivo)
+    try:
+        f = midia.receber_som(tmp, arquivo.filename, MUSICAS)
+    finally:
+        tmp.unlink(missing_ok=True)
+    with banco.trava:
+        gravar_json(MUSICAS / "lista.json", {**_musicas(), f["arq"]: {"nome": Path(f["nome"]).stem, "dur": f["dur"]}})
+    return {"nova": f["arq"], "musicas": lista_de_musicas()}
+
+
+@app.delete("/api/musicas/{arq}")
+def tirar_musica(arq: str):
+    with banco.trava:
+        d = _musicas()
+        if d.pop(arq, None) is None:
+            raise NaoAchei("Essa música já não existe mais.")
+        midia.apagar(MUSICAS, arq)
+        gravar_json(MUSICAS / "lista.json", d)
+    return lista_de_musicas()
+
+
+@app.get("/api/musicas/{arq}/ouvir")
+def ouvir_musica(arq: str):
+    if arq not in _musicas():
+        raise NaoAchei("Música não encontrada.")
+    return entregar(MUSICAS / arq)
+
+
+# ---------------------------------------------------------------- pagina
+
+@app.get("/health")
+def saude():
+    livre = shutil.disk_usage(DADOS).free
+    return {"ok": True, "versao": VERSAO, "livre_gb": round(livre / 1e9, 1)}
+
+
+@app.get("/")
+def pagina():
+    html = (ESTATICO / "index.html").read_text(encoding="utf-8").replace("@VERSAO@", VERSAO)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+app.mount("/s", StaticFiles(directory=ESTATICO), name="estatico")
