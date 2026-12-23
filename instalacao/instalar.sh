@@ -134,7 +134,7 @@ if grep -q '^VOZ_OK' "$TMP/teste.log"; then VOZ=1; else VOZ=0; fi
 
 echo "-- 5/5 cartao no Homer"
 HC=$(docker ps --format '{{.Names}} {{.Image}}' < /dev/null | awk '$2 ~ /(^|\/)homer(:|@|$)/ {print $1; exit}')
-HD=""; DIZH="nao achei o Homer rodando; nao mexi nele."; CARTAO=0
+HD=""; DIZH="nao achei o Homer rodando; nao mexi nele."; CARTAO=0; NOVO=0
 if [ -n "$HC" ]; then
   HD=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/www/assets"}}{{.Source}}{{end}}{{end}}' "$HC" < /dev/null)
   DIZH="nao achei o config.yml do Homer; nao mexi nele."
@@ -144,7 +144,7 @@ if [ -n "$HD" ] && [ -f "$HD/config.yml" ]; then
   R=$(docker run --rm --network none -v "$HD":/a -v "$BASE/app/instalacao":/p:ro crecrole:local \
     python -I /p/homer.py por /a/config.yml "$URL" < /dev/null 2>/dev/null | tail -1)
   case "$R" in
-    HOMER_OK*) CARTAO=1; DIZH="cartao criado no grupo ${R#HOMER_OK }. Copia: $HD/config.yml.bak-$STAMP"
+    HOMER_OK*) CARTAO=1; NOVO=1; DIZH="cartao criado no grupo ${R#HOMER_OK }. Copia: $HD/config.yml.bak-$STAMP"
       if curl -fsS --max-time 8 "$HOMER/assets/config.yml" 2>/dev/null | grep -q "$URL"; then :; else
         DIZH="$DIZH (mas o Homer em $HOMER ainda nao mostra o arquivo novo)"; fi ;;
     HOMER_NADA*) rm -f "$HD/config.yml.bak-$STAMP"; CARTAO=1; DIZH="o cartao ja estava la." ;;
@@ -161,7 +161,7 @@ if [ "$VOZ" = 1 ]; then echo "PRONTO: Crecrole no ar em $URL"; else
 echo "Conferido: arquivos (sha256), pagina respondendo, video de teste 1080x1920$( [ "$VOZ" = 1 ] && echo ', voz com o tempo de cada palavra')."
 echo
 echo "Para desfazer:"
-if [ "$CARTAO" = 1 ]; then
+if [ "$NOVO" = 1 ] || { [ "$CARTAO" = 1 ] && [ -z "$COPIA" ]; }; then
   echo "  docker run --rm -v $HD:/a -v $BASE/app/instalacao:/p:ro crecrole:local python -I /p/homer.py tirar /a/config.yml $URL"; fi
 if [ -n "$COPIA" ]; then
   echo "  cd $BASE/app && $DC -p crecrole down; cd $BASE && rm -rf app && mv $COPIA app && cd app && $DC -p crecrole up -d --build"
