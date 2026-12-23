@@ -12,7 +12,7 @@ async function rota() {
     document.body.className = '';
     try { await abrirHistoria(app, id, aba || 'roteiro', extra); } catch (e) { recado(e.message, true); if (e.codigo === 404) location.hash = '#/'; else falhou(e); }
   } else {
-    sairDaHistoria();
+    await sairDaHistoria();
     document.title = 'Crecrole';
     document.body.className = '';
     await varal();
@@ -29,7 +29,7 @@ function situacao(h) {
   if (t) return t.estado === 'espera' ? 'Na fila' : `${t.etapa}…`;
   if (!h.cenas) return 'Sem roteiro ainda';
   if (h.saidas.final?.atual) return `Vídeo pronto, ${minutos(h.saidas.final.dur)}`;
-  return h.faltam ? `${plural(h.cenas, 'cena', 'cenas')}, faltam ${h.faltam}` : `${plural(h.cenas, 'cena', 'cenas')}, falta gerar`;
+  return h.faltam ? `${plural(h.cenas, 'cena', 'cenas')}, ${h.faltam === 1 ? 'falta' : 'faltam'} ${h.faltam}` : `${plural(h.cenas, 'cena', 'cenas')}, falta gerar`;
 }
 
 const SEM_CAPA = html`<svg viewBox="0 0 200 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#17203b" stroke-width="5" stroke-linecap="round">

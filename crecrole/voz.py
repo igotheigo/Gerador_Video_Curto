@@ -1,4 +1,7 @@
-"""Narracao: Edge TTS (internet), Kokoro (sem internet) ou a gravacao do Igor.
+"""Narracao: Kokoro (roda no servidor, uso comercial livre), Edge TTS (internet) ou a gravacao do Igor.
+
+O Edge TTS usa o "Ler em voz alta" do navegador por um caminho nao oficial, e a Microsoft nao publicou licenca para
+videos monetizados. Por isso as vozes do servidor sao o padrao e a tela avisa quando alguem escolhe uma do Edge.
 
 Cada fala vira um .wav de 48 kHz ja aparado e com volume igualado, mais um .json com o tempo de cada palavra.
 O nome do arquivo e um resumo do pedido, entao so o que mudou e gerado de novo.
@@ -39,7 +42,7 @@ def vozes():
     """Lista para a tela, sem esperar a internet: a ultima lista do Edge guardada, ou as tres basicas."""
     edge = ler_json(DADOS / "vozes-edge.json")
     locais = [{**{k: v[k] for k in ("id", "nome", "genero")}, "grupo": "local"} for v in LOCAIS]
-    return (edge or EDGE_BASICAS) + locais
+    return locais + (edge or EDGE_BASICAS)
 
 
 def atualizar_vozes():
@@ -140,6 +143,15 @@ def gerar(cache, pedidos):
             conta.mais(0.4 if p["tipo"] == "tts" else 1)
 
 
+def so_som(p):
+    """So o som, sem o tempo das palavras: para a amostra, que nao precisa baixar o modelo da legenda."""
+    if p["voz"].startswith("edge:"):
+        x = ler_som_bytes(asyncio.run(edge_uma(p))[0])
+    else:
+        x = Kokoro().falar(p)
+    return aparar(x)[0]
+
+
 class Conta:
     def __init__(self, total):
         self.total, self.feito = total, 0.0
@@ -191,7 +203,7 @@ async def edge_uma(p):
         if type(e) is edge_tts.exceptions.NoAudioReceived:
             raise Erro(f"A voz {voz} não devolveu som para: “{' '.join(p['falado'])[:60]}”. Troque a voz ou o texto.") from e
         raise Erro("O serviço de voz da Microsoft (Edge TTS) não respondeu. Tente de novo daqui a pouco "
-                   "ou escolha uma voz sem internet, como Dora ou Alex.") from e
+                   "ou escolha uma voz do servidor, como Dora ou Alex.") from e
     if not som:
         raise Erro(f"A voz {voz} não devolveu som. Troque a voz ou tente de novo.")
     return bytes(som), limites
@@ -226,7 +238,7 @@ def casar_tempos(falado, limites, dur):
     return completar(ini, fim, dur)
 
 
-# ---------------------------------------------------------------- Kokoro (sem internet)
+# ---------------------------------------------------------------- Kokoro (no servidor)
 
 class Kokoro:
     def __init__(self):
@@ -239,7 +251,7 @@ class Kokoro:
             num_threads=CPUS, provider="cpu")
         c = s.OfflineTtsConfig(model=m, max_num_sentences=1)
         if not c.validate():
-            raise Erro("O modelo das vozes sem internet está incompleto. Apague a pasta modelos/voz e tente de novo.")
+            raise Erro("O modelo das vozes do servidor está incompleto. Apague a pasta modelos/voz e tente de novo.")
         self.tts = s.OfflineTts(c)
 
     def falar(self, p):

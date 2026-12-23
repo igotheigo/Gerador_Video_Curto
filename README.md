@@ -44,14 +44,17 @@ Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d
 
 | Peça | Para quê | Licença |
 |---|---|---|
-| [edge-tts](https://github.com/rany2/edge-tts) | vozes do Microsoft Edge (precisa de internet; acesso não oficial ao serviço) | LGPL-3.0 |
-| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | vozes sem internet: Dora, Alex e Santa | Apache-2.0 |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | vozes do servidor: Dora, Alex e Santa | Apache-2.0 |
+| [edge-tts](https://github.com/rany2/edge-tts) | vozes do Microsoft Edge, opcionais (ver aviso abaixo) | LGPL-3.0 |
 | [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) 300M CTC | achar o tempo de cada palavra na sua gravação | Apache-2.0 |
 | [IS-Net](https://github.com/xuebinqin/DIS), modelo do [rembg](https://github.com/danielgatis/rembg) | recortar personagens | Apache-2.0 |
 | FFmpeg (do pacote imageio-ffmpeg) e OpenCV | imagem e som | GPL-3.0 e Apache-2.0 |
 | Montserrat, Londrina Solid e Cabin | letras | OFL-1.1 |
 
-Os três modelos são baixados só quando alguém usa o recurso (126, 279 e 170 MB) e ficam em `dados/modelos`.
+**Vozes do Edge e monetização:** o acesso é não oficial e a Microsoft [não publicou licença](https://learn.microsoft.com/en-us/answers/questions/6102333/is-microsoft-edge-tts-permitted-for-commercial-use)
+para vídeos monetizados. Por isso o padrão são as vozes do servidor.
+
+Os três modelos (126, 279 e 170 MB) são baixados na instalação ou no primeiro uso e ficam em `dados/modelos`.
 Os efeitos sonoros básicos são sintetizados por [`extras/gerar_sons.py`](extras/gerar_sons.py).
 
 ## Mexer no código

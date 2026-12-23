@@ -16,7 +16,7 @@ RE_ID = re.compile(r"[a-z0-9]{6,24}")
 TIPOS = ("", "clipe", "poses", "camadas", "imagem")
 AJUSTES = {"camera": "auto", "foco": [0.5, 0.5], "mov": "respira", "tam": 0.6, "x": 0.5, "y": 0.86, "espelhar": False,
            "sombra": True, "repetir": 0, "inicio": 0.0, "som_clipe": False}
-VOZ_PADRAO = {"modo": "narrador", "narrador": {"voz": "edge:pt-BR-AntonioNeural", "vel": 0, "tom": 0},
+VOZ_PADRAO = {"modo": "narrador", "narrador": {"voz": "local:alex", "vel": 0, "tom": 0},
               "personagens": {}, "pronuncias": {}, "nao_personagens": []}
 LEGENDA_PADRAO = {"ligada": True, "cor": "amarelo", "posicao": "baixo", "maiusculas": False}
 MUSICA_PADRAO = {"arq": None, "volume": 0.5}

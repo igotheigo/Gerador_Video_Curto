@@ -20,7 +20,7 @@ from pathlib import Path
 from . import banco, plano, recorte, som, voz
 from .cena import montar
 from .config import CPUS, FORMATOS, MUSICAS, criar_pastas
-from .ferramentas import Erro, avisar, examinar, gravando, gravar_json, rodar
+from .ferramentas import Erro, avisar, examinar, gravando, gravar_json, gravar_wav, rodar
 from .midia import recorte_de
 
 FILHOS = mp.get_context("spawn")
@@ -137,13 +137,13 @@ def limpar(cache, formato, cenas, vozes):
 
 
 def amostra(pedido, saida):
-    p = voz.pedido_tts(**json.loads(pedido))
-    voz.gerar(Path(saida).parent, [p])
-    r = voz.pronta(Path(saida).parent, p)
-    with gravando(saida) as tmp:
-        rodar(["-i", r["wav"], "-c:a", "libmp3lame", "-q:a", 4, tmp])
-    for f in Path(saida).parent.glob(p["chave"] + ".*"):
-        f.unlink(missing_ok=True)
+    wav = Path(saida).with_suffix(".wav")
+    try:
+        gravar_wav(wav, voz.so_som(voz.pedido_tts(**json.loads(pedido))))
+        with gravando(saida) as tmp:
+            rodar(["-i", wav, "-c:a", "libmp3lame", "-q:a", 4, tmp])
+    finally:
+        wav.unlink(missing_ok=True)
     avisar(pronto={})
 
 

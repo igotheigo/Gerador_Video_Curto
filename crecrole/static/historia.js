@@ -13,7 +13,7 @@ const ABAS = [['roteiro', 'Roteiro'], ['cenas', 'Cenas'], ['som', 'Voz e som'], 
 
 export async function abrirHistoria(el, id, aba, cena) {
   app = el;
-  limparTela();
+  await limparTela();                     // espera guardar o roteiro: a proxima tela ja mostra as cenas novas
   if (H.d?.id !== id) {
     H.d = null;
     H.d = await api(`historias/${id}`);
@@ -24,15 +24,13 @@ export async function abrirHistoria(el, id, aba, cena) {
   vigiar();
 }
 
-export function sairDaHistoria() {
-  limparTela();
+export async function sairDaHistoria() {
+  await limparTela();
   clearTimeout(relogio);
   H.d = null;
 }
 
-function limparTela() {
-  H.aoSair.splice(0).forEach((f) => f());
-}
+const limparTela = () => Promise.allSettled(H.aoSair.splice(0).map((f) => f()));
 
 function desenhar() {
   const { d, aba, cena } = H;

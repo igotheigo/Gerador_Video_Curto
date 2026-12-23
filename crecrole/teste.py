@@ -1,15 +1,19 @@
-"""Conferencia rapida dentro do container, usada pelo instalador: python -m crecrole.teste
+"""Conferencia dentro do container, usada pelo instalador: python -m crecrole.teste
 
-Imprime VIDEO_OK / VIDEO_FALHOU e VOZ_OK / VOZ_FALHOU. A voz fala com o servico de verdade da Microsoft.
+Imprime VIDEO_, LOCAL_, RECORTE_ e EDGE_, cada um com OK ou FALHOU e o motivo. Baixa os modelos se faltarem.
 """
 import tempfile
 import unicodedata
 from pathlib import Path
 
-from . import banco, voz
+import numpy as np
+
+from . import modelos, recorte, voz
 from .cena import montar
 from .config import FORMATOS, criar_pastas
 from .ferramentas import examinar
+
+FRASE = "A primeira flecha cortou a corda.".split()
 
 
 def ascii(e):
@@ -17,24 +21,44 @@ def ascii(e):
     return unicodedata.normalize("NFD", str(e)).encode("ascii", "ignore").decode()[:300]
 
 
+def video(d):
+    s = Path(d) / "v.mp4"
+    montar({**FORMATOS["final"], "saida": str(s), "quadros": 15, "indice": 0, "numero": 1, "tipo": "vazia",
+            "grupos": [{"palavras": [["ação", 0.0]], "ini": 0, "fim": 1}]})
+    i = examinar(s)
+    assert (i["w"], i["h"]) == (1080, 1920), i
+    return "1080x1920"
+
+
+def fala(qual):
+    def f(d):
+        p = voz.pedido_tts(qual, 0, 0, FRASE)
+        voz.gerar(d, [p])
+        r = voz.pronta(d, p)
+        assert len(r["palavras"]) == len(FRASE) and r["nota"] > voz.NOTA_MINIMA, r
+        return f"{r['dur']} s de fala"
+    return f
+
+
+def recortar(_):
+    modelos.pasta("recorte")
+    yy, xx = np.mgrid[:480, :360]
+    img = np.full((480, 360, 3), 235, np.uint8)
+    dentro = ((xx - 180) / 70) ** 2 + ((yy - 240) / 160) ** 2 < 1
+    img[dentro] = (40, 50, 120)
+    m = recorte.mascara(img)
+    assert m[dentro].mean() > 0.6 and m[~dentro].mean() < 0.2, "o recorte saiu errado"
+    return "personagem separado do fundo"
+
+
 def principal():
     criar_pastas()
     with tempfile.TemporaryDirectory() as d:
-        try:
-            s = Path(d) / "v.mp4"
-            montar({**FORMATOS["final"], "saida": str(s), "quadros": 15, "indice": 0, "numero": 1, "tipo": "vazia",
-                    "grupos": [{"palavras": [["ação", 0.0]], "ini": 0, "fim": 1}]})
-            i = examinar(s)
-            print("VIDEO_OK" if (i["w"], i["h"]) == (1080, 1920) else f"VIDEO_FALHOU {i}")
-        except Exception as e:                       # noqa: BLE001
-            print("VIDEO_FALHOU", ascii(e))
-        try:
-            p = voz.pedido_tts(banco.VOZ_PADRAO["narrador"]["voz"], 0, 0, "A primeira flecha cortou a corda.".split())
-            voz.gerar(d, [p])
-            r = voz.pronta(d, p)
-            print(f"VOZ_OK {r['dur']} s, {len(r['palavras'])} palavras com tempo")
-        except Exception as e:                       # noqa: BLE001
-            print("VOZ_FALHOU", ascii(e))
+        for nome, f in (("VIDEO", video), ("LOCAL", fala("local:alex")), ("RECORTE", recortar), ("EDGE", fala("edge:pt-BR-AntonioNeural"))):
+            try:
+                print(f"{nome}_OK {ascii(f(d))}", flush=True)
+            except Exception as e:                   # noqa: BLE001
+                print(f"{nome}_FALHOU {ascii(e) or type(e).__name__}", flush=True)
 
 
 if __name__ == "__main__":

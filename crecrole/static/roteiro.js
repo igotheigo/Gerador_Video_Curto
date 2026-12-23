@@ -55,7 +55,7 @@ export function telaRoteiro(el) {
   $('#por-som').onclick = async () => { const [a, b] = [t.selectionStart, t.selectionEnd], s = await escolherSom(); t.focus(); t.setSelectionRange(a, b); if (s) por(` [som: ${s}]`); };
   const sair = () => guardar();
   addEventListener('pagehide', sair);
-  H.aoSair.push(() => { removeEventListener('pagehide', sair); guardar(); });
+  H.aoSair.push(() => { removeEventListener('pagehide', sair); return guardar(); });
   contas();
   espelhar();
 }
@@ -70,12 +70,17 @@ async function escolherSom() {
   });
 }
 
+function falta(d) {
+  const n = Math.ceil(d.minimo - d.dur);
+  return n === 1 ? 'Falta 1 segundo' : `${d.medida ? 'Faltam' : 'Faltam uns'} ${n} segundos`;
+}
+
 function contas() {
   const { d } = H, el = $('#contas');
   if (!el) return;
   const n = d.cenas.length;
   pintar(el, html`${n ? html`<p class="conta" data-dur><b>${plural(n, 'cena', 'cenas')}</b><span>${d.medida ? 'Dura' : 'Cerca de'} <b>${segundos(d.dur)}</b></span></p>` : ''}
-    ${n && d.dur < d.minimo ? html`<p class="nota">${d.medida ? 'Faltam' : 'Faltam uns'} ${Math.ceil(d.minimo - d.dur)} segundos para passar de 1 minuto, o mínimo para o TikTok pagar pelo vídeo.</p>` : ''}
+    ${n && d.dur < d.minimo ? html`<p class="nota">${falta(d)} para passar de 1 minuto, o mínimo para o TikTok pagar pelo vídeo.</p>` : ''}
     ${d.sugestoes.map((nome) => html`<div class="nota">“${nome}” é um personagem falando?<div class="linha">
       <button class="bt menor" data-sim="${nome}">É, criar personagem</button><button class="bt menor quieto" data-nao="${nome}">Não, é narração</button></div></div>`)}
     ${d.avisos.map((a) => html`<p class="nota">${a.linha ? `Linha ${a.linha}. ` : ''}${a.texto}</p>`)}`);
