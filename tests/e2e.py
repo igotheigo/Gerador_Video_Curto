@@ -15,7 +15,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(RAIZ), str(RAIZ / "tests")]
-import conftest  # noqa: E402,F401 - prepara a pasta de dados descartavel
+from buffer_falso import CHAVE  # noqa: E402
+from conftest import BUFFER  # noqa: E402 - prepara tambem a pasta de dados descartavel
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
 FOTOS = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp())
@@ -283,7 +284,7 @@ def principal():
             guarda = g.locator(".voz[data-quem=Guarda]")
             guarda.locator("select").select_option("local:santa")
             guarda.locator("[data-campo=tom]").fill("-3")
-            expect(guarda.locator("output").nth(1)).to_have_text("−3 grave")
+            expect(guarda.locator("data").nth(1)).to_have_text("−3 grave")
             with g.expect_response(re.compile("amostras/.*mp3"), timeout=60000):
                 guarda.get_by_role("button", name="Ouvir").tap()
             foto("vozes")
@@ -324,6 +325,47 @@ def principal():
             from crecrole.ferramentas import examinar
             i = examinar(FOTOS / "final.mp4")
             assert i["w"] == 1080 and i["audio"] and 8 < i["dur"] < 25, i
+
+            passo("ligar o Buffer e agendar")
+            fim = g.evaluate("location.hash")
+            g.evaluate("location.hash = '#/redes'")
+            g.get_by_label("Chave do Buffer").fill(CHAVE)
+            g.get_by_role("button", name="Ligar o Buffer").tap()
+            expect(g.get_by_role("heading", name="Contas ligadas")).to_be_visible()
+            assert CHAVE not in g.content()
+            g.evaluate("h => { location.hash = h; }", fim)
+            g.get_by_role("button", name="Agendar postagem").tap()
+            expect(g.locator("#f-agendar")).to_be_visible()
+            assert g.evaluate("document.activeElement.id") == "caixa"                    # nao abre o teclado
+            g.get_by_label("Texto").fill("Você teria descido? #medo")
+            g.get_by_label("Hashtags").fill("a b c d e")
+            expect(g.locator("#vai")).to_be_disabled()                                   # 6 hashtags com a do texto
+            expect(g.locator("#caixa .nota.erro")).to_contain_text("até 5 hashtags")
+            g.get_by_label("Hashtags").fill("fantasia #sertão")
+            g.locator("[name=redes][value=facebook]").uncheck()
+            expect(g.locator("#vai")).to_have_text("Agendar em 3 redes")
+            foto("agendar")
+            g.evaluate("window.antes = new Date(document.querySelector('[name=quando]').value).toISOString()")
+            g.locator("#vai").tap()
+            e = g.locator("[data-envio]")
+            expect(e).to_contain_text("TikTok Agendado", timeout=20000)
+            expect(e).to_contain_text("Instagram Agendado")
+            assert sorted(p["channelId"] for p in BUFFER.posts.values()) == ["c-ig", "c-tt"]
+            assert {p["dueAt"] for p in BUFFER.posts.values()} == {g.evaluate("window.antes")}      # a hora do celular chega certa
+            assert {p["text"] for p in BUFFER.posts.values()} == {"Você teria descido? #medo\n\n#fantasia #sertão"}
+            foto("agendado")
+            g.get_by_role("button", name="Copiar texto sem hashtag").tap()
+            expect(g.locator("#recados")).to_contain_text("Texto copiado")
+            with g.expect_download() as d:
+                e.get_by_role("link", name="Vídeo").tap()
+            assert d.value.suggested_filename == "A flecha.mp4"
+            g.get_by_label("Já postei").check()
+            expect(e).to_contain_text("Kwai Postado")
+            g.locator("[data-mais]").tap()
+            g.get_by_role("menuitem", name="Cancelar postagem").tap()
+            g.locator("#caixa").get_by_role("button", name="Cancelar postagem").tap()
+            expect(e).to_contain_text("TikTok Cancelado")
+            assert BUFFER.posts == {}
 
             passo("mudar o roteiro avisa que o video ficou antigo")
             g.get_by_role("link", name="Roteiro").tap()

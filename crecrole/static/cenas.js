@@ -112,7 +112,7 @@ function moverTipos(de) {
 const rotulo = (t, v) => t === 'som' ? `som: ${v}` : t === 'pausa' ? `pausa de ${segundos(v)}` : t === 'tremor' ? (v > 1 ? 'tremor forte' : v < 1 ? 'tremor leve' : 'tremor') : 'troca de pose';
 
 const seletor = (campo, nome, itens, atual) => html`<label class="campo"><span>${nome}</span><select data-ajuste="${campo}">${itens.map(([v, t]) => html`<option value="${v}" ${v === atual ? cru('selected') : ''}>${t}</option>`)}</select></label>`;
-const regua = (campo, nome, valor, min, max, passo, diz) => html`<label class="campo"><span>${nome}: <output>${diz(valor)}</output></span><input type="range" data-ajuste="${campo}" min="${min}" max="${max}" step="${passo}" value="${valor}"></label>`;
+const regua = (campo, nome, valor, min, max, passo, diz) => html`<label class="campo"><span>${nome}: <data>${diz(valor)}</data></span><input type="range" data-ajuste="${campo}" min="${min}" max="${max}" step="${passo}" value="${valor}"></label>`;
 const marca = (campo, nome, valor) => html`<label class="marca"><input type="checkbox" data-ajuste="${campo}" ${valor ? cru('checked') : ''}>${nome}</label>`;
 const pct = (v) => `${Math.round(v * 100)}%`;
 const DIZ = { tam: pct, inicio: (v) => segundos(v), repetir: (v) => +v ? `${v} por segundo` : 'uma vez só' };
@@ -245,7 +245,7 @@ function ligar(c, tipo) {
   $$('[name=tipo]', el).forEach((r) => { r.onchange = () => { moverTipos(); tentar(async () => { await mudarCena(c.id, { tipo: r.value }); desenhar(); }); }; });
   $$('[data-ajuste]', el).forEach((x) => {
     const campo = x.dataset.ajuste, ler = () => x.type === 'checkbox' ? x.checked : x.type === 'range' ? +x.value : x.value;
-    if (x.type === 'range') x.oninput = () => { const a = cenaAtual().ajustes, b = $('.boneco'); $('output', x.parentElement).textContent = DIZ[campo](x.value); a[campo] = +x.value; if (b) posicionar(b, a); };
+    if (x.type === 'range') x.oninput = () => { const a = cenaAtual().ajustes, b = $('.boneco'); $('data', x.parentElement).textContent = DIZ[campo](x.value); a[campo] = +x.value; if (b) posicionar(b, a); };
     x.onchange = async () => { await salvar(c.id, { [campo]: ler() }); const n = aberta?.cid === c.id && cenaAtual(); if (!n) return; if (['repetir', 'espelhar', 'inicio'].includes(campo)) montarPalco(n, tipo); if (campo === 'inicio') desenhar(); };
   });
   $$('[data-enviar]', el).forEach((b) => { b.onclick = () => tentar(async () => {

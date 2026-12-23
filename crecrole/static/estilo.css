@@ -75,9 +75,9 @@ a { color: var(--tom); }
 /* ---------- campos ---------- */
 .campo { display: grid; gap: 0.35rem; }
 .campo > span, .campo > label { font-weight: 500; font-size: 0.9375rem; }
-output { color: var(--texto-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-input[type=text], input[type=password], select, textarea { width: 100%; border: 0; border-radius: 0.75rem; background: var(--cheio); padding: 0.6rem 0.9rem; min-height: 2.75rem; transition: box-shadow 0.2s, background-color 0.2s; }
-input[type=text]:focus, input[type=password]:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 2px var(--tinta); }
+data { color: var(--texto-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+input[type=text], input[type=password], input[type=datetime-local], select, textarea { width: 100%; border: 0; border-radius: 0.75rem; background: var(--cheio); padding: 0.6rem 0.9rem; min-height: 2.75rem; transition: box-shadow 0.2s, background-color 0.2s; }
+input[type=text]:focus, input[type=password]:focus, input[type=datetime-local]:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 2px var(--tinta); }
 ::placeholder { color: var(--texto-3); opacity: 1; }
 select { appearance: none; padding-right: 2.4rem; text-overflow: ellipsis; cursor: pointer;
   background: var(--cheio) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.5l4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.7rem center / 1.2rem; }
@@ -253,6 +253,20 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .saltos button { flex: none; min-width: 2.75rem; min-height: 2.75rem; border: 0; background: var(--cheio); border-radius: 99rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: transform 0.5s var(--mola), background-color 0.2s, color 0.2s; }
 .saltos button:active { transform: scale(0.92); transition-duration: 0.08s; }
 .saltos button[aria-current=true] { background: var(--tinta); color: #ffffff; }
+
+/* postar */
+#envios { margin-top: 1.4rem; } #envios:empty { display: none; }
+.envio-topo { flex-wrap: nowrap !important; align-items: flex-start !important; padding: 0.6rem 0 0.3rem; } .envio-topo > div { min-width: 0; padding-top: 0.2rem; }
+.recorte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bloco { display: block; } .rede { font-weight: 500; }
+.linha.kwai { padding: 0.2rem 0 0.8rem; } p.kwai { padding: 0 0 0.8rem; }
+.marca.curta { width: auto !important; flex: none !important; }
+.lista .marca { width: 100%; } .lista .marca > span { min-width: 0; }
+.marca:has(:disabled) { cursor: default; } input[type=checkbox]:disabled { opacity: 0.45; cursor: default; }
+.atalho { display: flex; align-items: center; gap: 0.5rem; min-height: 3.25rem; color: inherit; text-decoration: none; font-weight: 600; }
+.atalho span { margin-left: auto; font-weight: 400; } .atalho::after { content: ""; width: 0.55rem; height: 0.55rem; margin-right: 0.3rem; border: solid var(--texto-3); border-width: 0.14rem 0.14rem 0 0; transform: rotate(45deg); }
+.atalho:active { background: var(--cheio); }
+.passos { display: grid; gap: 0.8rem; margin: 0; padding-left: 2.3rem; } .passos b { font-weight: 600; }
 
 /* ---------- janelas, menu e avisos ---------- */
 #veu { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.34); opacity: 0; pointer-events: none; }

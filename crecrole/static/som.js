@@ -24,8 +24,8 @@ function umaVoz(v, quem) {
   return html`<div class="voz" data-quem="${quem}">
     <label class="campo larga"><span>${quem === '' ? 'Voz do narrador' : quem}</span><select data-campo="voz">${GRUPOS.map(([g, nome]) => html`<optgroup label="${nome}">${dados.vozes.filter((x) => x.grupo === g).map((x) => html`<option value="${x.id}" ${x.id === v.voz ? cru('selected') : ''}>${x.nome}, ${x.genero === 'F' ? 'feminina' : 'masculina'}</option>`)}</optgroup>`)}
       ${existe ? '' : html`<option value="${v.voz}" selected>${v.voz.split(':')[1]}</option>`}</select></label>
-    <label class="campo"><span>Velocidade: <output>${passo(v.vel, '%', '%')}</output></span><input type="range" data-campo="vel" min="-30" max="40" step="5" value="${v.vel}"></label>
-    <label class="campo"><span>Tom: <output>${passo(v.tom, ' agudo', ' grave')}</output></span><input type="range" data-campo="tom" min="-5" max="5" step="1" value="${v.tom}"></label>
+    <label class="campo"><span>Velocidade: <data>${passo(v.vel, '%', '%')}</data></span><input type="range" data-campo="vel" min="-30" max="40" step="5" value="${v.vel}"></label>
+    <label class="campo"><span>Tom: <data>${passo(v.tom, ' agudo', ' grave')}</data></span><input type="range" data-campo="tom" min="-5" max="5" step="1" value="${v.tom}"></label>
     <div class="linha larga"><button class="bt menor" data-ouvir>${icone('toca')}Ouvir</button>${quem === '' ? '' : html`<button class="bt menor quieto" data-tirar>${icone('lixo')}Tirar personagem</button>`}</div></div>`;
 }
 
@@ -48,7 +48,7 @@ function vozes() {
   $$('[name=modo]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ voz: { modo: r.value } }); vozes(); }); });
   $$('.voz', el).forEach((bloco) => {
     const quem = bloco.dataset.quem, ler = () => Object.fromEntries($$('[data-campo]', bloco).map((x) => [x.dataset.campo, x.type === 'range' ? +x.value : x.value]));
-    $$('input[type=range]', bloco).forEach((x) => { x.oninput = () => { $('output', x.parentElement).textContent = x.dataset.campo === 'vel' ? passo(x.value, '%', '%') : passo(x.value, ' agudo', ' grave'); }; });
+    $$('input[type=range]', bloco).forEach((x) => { x.oninput = () => { $('data', x.parentElement).textContent = x.dataset.campo === 'vel' ? passo(x.value, '%', '%') : passo(x.value, ' agudo', ' grave'); }; });
     $$('[data-campo]', bloco).forEach((x) => { x.onchange = () => tentar(async () => { await mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } }); $('#so-edge').hidden = !usaEdge(); }); });
     $('[data-ouvir]', bloco).onclick = (e) => ouvirVoz(e.currentTarget, ler(), quem);
     if ($('[data-tirar]', bloco)) $('[data-tirar]', bloco).onclick = async () => {
@@ -86,13 +86,13 @@ function musica(lista) {
       ${lista.map((x) => html`<li><label class="marca"><input type="radio" name="musica" value="${x.arq}" ${x.arq === m.arq ? cru('checked') : ''}><span>${x.nome} <span class="leve mini">${minutos(x.dur)}</span></span></label>
         <button class="bt menor quieto" data-ouvir="${x.arq}" aria-label="Ouvir ${x.nome}">${icone('toca')}</button>${x.tira ? html`<button class="bt menor quieto" data-tirar="${x.arq}" data-nome="${x.nome}" aria-label="Apagar ${x.nome}">${icone('lixo')}</button>` : ''}</li>`)}</ul>
     <div class="linha"><button class="bt papel" id="mais-musica">${icone('sobe')}Enviar música</button></div>
-    ${m.arq ? html`<label class="campo folha"><span>Volume: <output>${Math.round(m.volume * 100)}%</output></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
+    ${m.arq ? html`<label class="campo folha"><span>Volume: <data>${Math.round(m.volume * 100)}%</data></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
     <p class="leve mini">A música e os efeitos abaixam sozinhos enquanto alguém fala. Para ganhar dinheiro com o vídeo, use só música que você pode usar comercialmente.</p>`);
   reguas(el);
   $$('[name=musica]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ musica: { arq: r.value || null } }); musica(lista); }); });
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}musicas/${b.dataset.ouvir}/ouvir`, b); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar música?', `“${b.dataset.nome}” sai das histórias de todo mundo que usa.`, 'Apagar')) tentar(async () => { const l = await api(`musicas/${b.dataset.tirar}`, { metodo: 'DELETE' }); if (H.d.musica.arq === b.dataset.tirar) await mudar({ musica: { arq: null } }); musica(l); }); }; });
-  if ($('#volume')) { $('#volume').oninput = (e) => { $('output', e.target.parentElement).textContent = `${Math.round(e.target.value * 100)}%`; }; $('#volume').onchange = (e) => tentar(() => mudar({ musica: { volume: +e.target.value } })); }
+  if ($('#volume')) { $('#volume').oninput = (e) => { $('data', e.target.parentElement).textContent = `${Math.round(e.target.value * 100)}%`; }; $('#volume').onchange = (e) => tentar(() => mudar({ musica: { volume: +e.target.value } })); }
   $('#mais-musica').onclick = (e) => mandar(e.currentTarget, 'musicas', async (r) => { await mudar({ musica: { arq: r.nova } }); musica(r.musicas); });
 }
 

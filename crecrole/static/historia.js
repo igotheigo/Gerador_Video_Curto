@@ -111,7 +111,7 @@ export function vigiar() {
     for (const c of H.d.cenas) for (const f of c.personagens) if (!f.recortado && r.recortados.includes(f.arq)) { f.recortado = true; personagemPronto(f.arq); }
     const acabaram = r.trabalhos.filter((t) => antes.includes(t.id) && !ativo(t));
     for (const t of acabaram) if (t.estado === 'erro' && t.tipo === 'recorte') recado(t.erro, true);
-    if (acabaram.some((t) => t.tipo !== 'recorte')) {
+    if (acabaram.some((t) => t.tipo === 'previa' || t.tipo === 'final')) {
       vibrar(...(acabaram.some((t) => t.estado === 'erro') ? [30, 60, 30] : [30]));
       receber(await api(`historias/${id}`)); $$('[data-dur]').forEach((e) => e.dispatchEvent(new Event('atualizar'))); } else andamento($('#video'));
     vigiar();

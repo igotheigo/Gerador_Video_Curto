@@ -19,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import banco, contas, midia, plano, som, voz
+from . import banco, contas, midia, plano, postagem, som, voz
 from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, SONS_BASICOS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
@@ -52,8 +52,27 @@ def chefe(req: Request):
         raise contas.Fora("Só o administrador pode fazer isso.")
 
 
+def pode_postar(req: Request):
+    """As contas de redes sao do administrador: so quem ele liberou agenda nelas."""
+    if not ficha(req.state.eu)["postar"]:
+        raise contas.Fora("Peça ao administrador para liberar as postagens para você.")
+
+
 app = FastAPI(title="Crecrole", docs_url=None, redoc_url=None, openapi_url=None, dependencies=[Depends(so_a_minha)])
-fila = Fila()
+
+
+def envio_parou(t):
+    """O processo que falava com o Buffer morreu ou deu erro: ninguem pode ficar "enviando" para sempre."""
+    if t["tipo"] == "postar" and t["estado"] == "erro":
+        try:
+            postagem.parou(t["historia"], t["args"][0], t["erro"])
+        except Erro:
+            pass                                         # a historia foi apagada no meio
+
+
+fila = Fila(envio_parou)
+for _h, _e, _d in postagem.retomar():
+    fila.pedir("postar", _h, [_e], dono=_d)
 
 
 def rotina():
@@ -214,11 +233,100 @@ def permitir(uid: str, d: dict = Body(...)):
 
 @app.delete("/api/pessoas/{uid}", dependencies=[Depends(chefe)])
 def apagar_pessoa(uid: str):
+    if any(postagem.ativas(h["id"]) for h in banco.listar(uid)):
+        raise Erro("Essa pessoa tem postagem agendada nas suas contas. Cancele em Redes sociais antes de apagar.")
     contas.apagar(uid)
     for h in banco.listar(uid):
         fila.cancelar(historia=h["id"])
         banco.apagar(h["id"])
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- redes sociais (Buffer)
+
+@app.get("/api/redes", dependencies=[Depends(pode_postar)])
+def ver_redes(quem: dict = Depends(eu)):
+    return {**postagem.redes(), "hashtags": postagem.rascunho(quem["id"]), "proximas": postagem.proximas() if quem["papel"] == "admin" else None}
+
+
+@app.post("/api/redes", dependencies=[Depends(chefe)])
+def ligar_redes(d: dict = Body(...), quem: dict = Depends(eu)):
+    postagem.ligar(d.get("chave"))
+    return ver_redes(quem)
+
+
+@app.patch("/api/redes", dependencies=[Depends(chefe)])
+def mudar_redes(d: dict = Body(...), quem: dict = Depends(eu)):
+    if d.get("atualizar"):
+        postagem.atualizar()
+    for rede, canal in (d.get("escolha") or {}).items():
+        postagem.escolher(rede, canal)
+    return ver_redes(quem)
+
+
+@app.delete("/api/redes", dependencies=[Depends(chefe)])
+def desligar_redes(quem: dict = Depends(eu)):
+    postagem.desligar()
+    return ver_redes(quem)
+
+
+@app.delete("/api/redes/{historia}/{eid}", dependencies=[Depends(chefe)])
+def cancelar_nas_minhas_contas(historia: str, eid: str, quem: dict = Depends(eu)):
+    """O administrador nao abre a historia dos outros, mas manda no que sai nas contas dele."""
+    parar_e_cancelar(historia, eid)
+    return ver_redes(quem)
+
+
+def parar_e_cancelar(hid, eid):
+    fila.cancelar_um("postar", hid, [eid])
+    postagem.cancelar(hid, eid)
+
+
+def mandar(hid, eid, quem):
+    fila.pedir("postar", hid, [eid], dono=quem["id"])
+    return postagem.listar(hid)
+
+
+@app.get("/api/historias/{hid}/envios", dependencies=[Depends(pode_postar)])
+def envios(hid: str):
+    return postagem.listar(hid)
+
+
+@app.post("/api/historias/{hid}/envios", dependencies=[Depends(pode_postar)])
+def agendar(hid: str, d: dict = Body(...), quem: dict = Depends(eu)):
+    eid, tem_buffer = postagem.agendar(banco.ler(hid), d, quem)
+    return mandar(hid, eid, quem) if tem_buffer else postagem.listar(hid)
+
+
+@app.post("/api/historias/{hid}/envios/conferir", dependencies=[Depends(pode_postar)])
+def conferir_envios(hid: str, d: dict = Body({})):
+    postagem.conferir(hid, bool(d.get("agora")))
+    return postagem.listar(hid)
+
+
+@app.post("/api/historias/{hid}/envios/{eid}/denovo", dependencies=[Depends(pode_postar)])
+def tentar_envio(hid: str, eid: str, quem: dict = Depends(eu)):
+    return mandar(hid, eid, quem) if postagem.de_novo(hid, eid) else postagem.listar(hid)
+
+
+@app.patch("/api/historias/{hid}/envios/{eid}", dependencies=[Depends(pode_postar)])
+def marcar_envio(hid: str, eid: str, d: dict = Body(...)):
+    postagem.marcar_kwai(hid, eid, bool(d.get("kwai")))
+    return postagem.listar(hid)
+
+
+@app.delete("/api/historias/{hid}/envios/{eid}", dependencies=[Depends(pode_postar)])
+def cancelar_envio(hid: str, eid: str, tirar: int = 0):
+    if tirar:
+        postagem.tirar(hid, eid)
+    else:
+        parar_e_cancelar(hid, eid)
+    return postagem.listar(hid)
+
+
+@app.get("/api/historias/{hid}/envios/{eid}.mp4", dependencies=[Depends(pode_postar)])
+def video_do_envio(hid: str, eid: str):
+    return entregar(postagem.video(hid, eid), nome=nome_do_video(hid) + ".mp4")
 
 
 # ---------------------------------------------------------------- o que a tela recebe
@@ -261,7 +369,7 @@ def historias(quem: dict = Depends(eu)):
     for h in banco.listar(quem["id"]):
         capa = next((f for c in h["cenas"] for f in (*c["imagens"], c["clipe"], c["fundo"]) if f), None)
         lista.append({"id": h["id"], "titulo": h["titulo"], "cor": h["cor"], "cenas": len(h["cenas"]),
-                      "faltam": sum(1 for c in h["cenas"] if banco.falta(c)), "capa": capa and capa["arq"], "saidas": saidas(h),
+                      "faltam": sum(1 for c in h["cenas"] if banco.falta(c)), "capa": capa and capa["arq"], "saidas": saidas(h), "agendada": postagem.proxima(h["id"]),
                       "trabalhos": [t for t in fila.ver(h["id"]) if t["estado"] in ("espera", "fazendo")]})
     return lista
 
@@ -278,7 +386,8 @@ def uma(hid: str):
 
 @app.delete("/api/historias/{hid}")
 def tirar(hid: str):
-    banco.pasta(hid)
+    if postagem.ativas(hid):
+        raise Erro("Esta história tem postagem agendada. Cancele a postagem antes de apagar a história.")
     fila.cancelar(historia=hid)
     banco.apagar(hid)
     return {"ok": True}
@@ -509,11 +618,15 @@ def cancelar(tid: str, quem: dict = Depends(eu)):
     return {"ok": True}
 
 
+def nome_do_video(hid):
+    return re.sub(r"[^\w -]", "", banco.ler(hid)["titulo"]).strip()[:60] or "video"
+
+
 @app.get("/api/historias/{hid}/{tipo}.mp4")
 def baixar(hid: str, tipo: str, baixar: int = 0):
     if tipo not in ("previa", "final"):
         raise NaoAchei("Arquivo não encontrado.")
-    nome = re.sub(r"[^\w -]", "", banco.ler(hid)["titulo"]).strip()[:60] or "video"
+    nome = nome_do_video(hid)
     return entregar(banco.pasta(hid) / "saida" / f"{tipo}.mp4", nome=f"{nome}{' (previa)' if tipo == 'previa' else ''}.mp4" if baixar else None)
 
 

@@ -80,11 +80,11 @@ def test_historia_dos_outros_nao_existe(porta, igor):
     assert [h["id"] for h in maria.get("/api/historias").json()] == [dela["id"]]
     assert dela["id"] not in json.dumps(igor.get("/api/historias").json())            # nem o administrador ve
     com_hid = [(m, r) for m, r in todas_as_rotas() if "{hid}" in r]
-    assert len(com_hid) == 11
+    assert len(com_hid) == 18
     for quem, alvo in ((igor, dela), (maria, minha)):
         antes = (alvo["id"], json.dumps(alvo["cenas"]))
         for metodo, rota in com_hid:
-            url = rota.format(hid=alvo["id"], cid=alvo["cenas"][0]["id"], arq=f, tipo="final")
+            url = rota.format(hid=alvo["id"], cid=alvo["cenas"][0]["id"], arq=f, tipo="final", eid="0123456789")
             corpo = {"files": {"arquivo": ("x.png", png())}} if "arquivo" in rota and metodo == "POST" else {"json": {"titulo": "invadida", "tipo": "previa", "roteiro": "x"}} if metodo in ("POST", "PATCH") else {}
             r = quem.request(metodo, url, **corpo)
             assert r.status_code == 404, (metodo, rota, r.status_code, r.text[:80])

@@ -39,6 +39,15 @@ em `/opt/crecrole/app` e as histórias em `/opt/crecrole/dados`; atualizar não 
 
 Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d --build` e abra `http://127.0.0.1:8790`.
 
+## Postar nas redes
+
+Com o vídeo final pronto, a aba **Vídeo** ganha **Agendar postagem**. O Crecrole envia o arquivo ao
+[Buffer](https://buffer.com), que publica no TikTok, no Instagram (conta profissional) e no Facebook (Página) na hora
+marcada, mesmo com o servidor desligado. No Kwai é na mão: o Crecrole deixa o vídeo e o texto sem hashtag prontos.
+
+Para ligar: **Conta, Redes sociais**. É preciso uma chave de API do Buffer com `account:read`, `posts:read`,
+`posts:write`, `assets:read` e `assets:write`. Ela fica só em `dados/contas`.
+
 ## Usuários
 
 - **Primeiro acesso:** a instalação mostra um código no terminal. Com ele você cria a conta de administrador. Para ver o
@@ -74,7 +83,7 @@ Os efeitos sonoros básicos são sintetizados por [`extras/gerar_sons.py`](extra
 ## Mexer no código
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx playwright
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx playwright graphql-core
 .venv/bin/python -m pytest                 # ~1 min; na primeira vez baixa os modelos
 .venv/bin/python tests/e2e.py /tmp/fotos   # percorre a página num Chromium do tamanho de um celular
 ```

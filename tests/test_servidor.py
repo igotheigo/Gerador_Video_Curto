@@ -18,10 +18,11 @@ def c(edge):
     os.environ["PYTHONPATH"] = f"{RAIZ}:{RAIZ}/tests/falso"
     from fastapi.testclient import TestClient
 
-    from crecrole import contas
+    from conftest import entrar_como_igor
+
     from crecrole.servidor import app
     with TestClient(app, base_url="http://100.80.17.50", headers={"X-Crecrole": "1"}) as cliente:
-        assert cliente.post("/api/comecar", json={"codigo": contas.codigo(), "nome": "Igor", "senha": "carcara do sertao"}).status_code == 200
+        entrar_como_igor(cliente)
         yield cliente
 
 

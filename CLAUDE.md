@@ -9,6 +9,8 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/roteiro.py` | lê o roteiro e casa as cenas antigas com as novas quando o texto muda |
 | `crecrole/banco.py` | histórias em `dados/historias/<id>/historia.json`; limites e valores padrão |
 | `crecrole/contas.py` | usuários, senhas (scrypt), sessões, código do primeiro acesso e comando do terminal |
+| `crecrole/postagem.py` | postagens com data: o que foi agendado, estado em cada rede, cancelar, tentar de novo |
+| `crecrole/buffer.py` | único arquivo que conhece a API do Buffer |
 | `crecrole/midia.py` | recebe arquivos, confere pelo conteúdo, faz miniatura |
 | `crecrole/voz.py` | Kokoro (padrão), Edge TTS e gravação; apara e iguala o volume; guarda por conteúdo |
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
@@ -29,7 +31,12 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Na página, todo texto de fora passa pelo `html` de `nucleo.js`, que escapa sozinho. Não montar HTML na mão.
 - Toda rota exige sessão, menos as de `ABERTAS` em `servidor.py`. Rota com `{hid}` já confere o dono sozinha (`so_a_minha`). `tests/test_contas.py` percorre todas: rota nova entra no teste sem mexer nele.
 - Combinado com o Igor: cada um vê só as suas histórias, nem o administrador abre as dos outros. Músicas e efeitos são de todos.
-- `postar` é a permissão de postar nas contas de redes do Igor. Ainda não faz nada: a rota de agendamento tem de conferir.
+- `postar` é a permissão de postar nas contas de redes do Igor. Toda rota de postagem usa `pode_postar`; ligar o Buffer é só do administrador.
+- **Nada pode sair duas vezes.** Criar postagem nunca é repetido sozinho: sem resposta clara, o estado vira `incerto` e o programa procura no Buffer antes de tentar de novo.
+- O vídeo agendado é uma cópia em `envios/`: mudar a história depois não muda o que vai ao ar.
+- A chave do Buffer fica em `dados/contas/redes.json` (0600), nunca volta para a tela e só vai para `api.buffer.com` e `uploads.buffer.com`.
+- `tests/buffer_falso.py` valida os pedidos contra um esquema escrito a partir da documentação de 23/12/2026. Nunca foi testado com uma conta de verdade: se o Buffer mudar, acerte o esquema junto.
+- Kwai é na mão, sem hashtag. No Facebook, o Buffer não tem o rótulo de IA.
 - Voz clonada, quando existir, é de quem enviou: não pode aparecer na lista dos outros.
 - Só existe um administrador. O código do primeiro acesso prova que a pessoa tem o terminal: não criar o administrador sem ele.
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
