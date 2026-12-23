@@ -161,6 +161,15 @@ if [ -z "$FALHAS" ]; then echo "PRONTO: Crecrole no ar em $URL"; else
   echo "ATENCAO: Crecrole no ar em $URL, mas uma parte falhou no teste:"; echo "$FALHAS"
   echo "   Ele tenta de novo no primeiro uso. Se repetir, me mande este texto."; fi
 echo "Conferido: arquivos (sha256), pagina respondendo e os testes acima."
+COD=$(docker exec crecrole python -m crecrole.contas codigo < /dev/null 2>/dev/null | sed -n 's/^CODIGO //p')
+if [ -n "$COD" ]; then
+  echo
+  echo "PRIMEIRO ACESSO: abra $URL e crie a sua conta de administrador com este codigo:"
+  echo
+  echo "    $COD"
+  echo
+  echo "As historias que ja existirem ficam na sua conta."
+fi
 echo
 echo "Para desfazer:"
 if [ "$NOVO" = 1 ] || { [ "$CARTAO" = 1 ] && [ -z "$COPIA" ]; }; then

@@ -8,6 +8,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 |---|---|
 | `crecrole/roteiro.py` | lê o roteiro e casa as cenas antigas com as novas quando o texto muda |
 | `crecrole/banco.py` | histórias em `dados/historias/<id>/historia.json`; limites e valores padrão |
+| `crecrole/contas.py` | usuários, senhas (scrypt), sessões, código do primeiro acesso e comando do terminal |
 | `crecrole/midia.py` | recebe arquivos, confere pelo conteúdo, faz miniatura |
 | `crecrole/voz.py` | Kokoro (padrão), Edge TTS e gravação; apara e iguala o volume; guarda por conteúdo |
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
@@ -26,6 +27,11 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Mudou como a cena ou a voz é feita? Troque `MUDANCA` em `plano.py` ou `voz.py`, senão o que está guardado continua igual.
 - Marcação no fim da linha vale para a cena toda; no meio, a partir da palavra. Foi combinado com o Igor.
 - Na página, todo texto de fora passa pelo `html` de `nucleo.js`, que escapa sozinho. Não montar HTML na mão.
+- Toda rota exige sessão, menos as de `ABERTAS` em `servidor.py`. Rota com `{hid}` já confere o dono sozinha (`so_a_minha`). `tests/test_contas.py` percorre todas: rota nova entra no teste sem mexer nele.
+- Combinado com o Igor: cada um vê só as suas histórias, nem o administrador abre as dos outros. Músicas e efeitos são de todos.
+- `postar` é a permissão de postar nas contas de redes do Igor. Ainda não faz nada: a rota de agendamento tem de conferir.
+- Voz clonada, quando existir, é de quem enviou: não pode aparecer na lista dos outros.
+- Só existe um administrador. O código do primeiro acesso prova que a pessoa tem o terminal: não criar o administrador sem ele.
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
 - A VM não tem faixas livres para redes novas do Docker: manter `network_mode: bridge`.
 - O repositório é público: nada de roteiros, imagens ou vídeos do Igor aqui.

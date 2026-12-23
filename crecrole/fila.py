@@ -14,10 +14,10 @@ PRIORIDADE = {"recorte": 0, "previa": 1, "final": 2}
 class Fila:
     def __init__(self, ao_terminar=None):
         self.trabalhos, self.cond = {}, threading.Condition()
-        self.ao_terminar = ao_terminar
+        self.ao_terminar, self.vez = ao_terminar, {}       # vez: quando cada pessoa foi atendida por ultimo
         threading.Thread(target=self._girar, daemon=True, name="fila").start()
 
-    def pedir(self, tipo, historia, args=(), rev=None):
+    def pedir(self, tipo, historia, args=(), rev=None, dono=None):
         """Entra na fila. Pedido igual ja esperando nao entra de novo; se a historia mudou, o antigo e refeito."""
         with self.cond:
             for t in list(self.trabalhos.values()):
@@ -27,7 +27,7 @@ class Fila:
                         return self._ver(t)
                     self._parar(t)
             self._esquecer()
-            t = {"id": secrets.token_hex(5), "tipo": tipo, "historia": historia, "args": list(args), "rev": rev, "estado": "espera",
+            t = {"id": secrets.token_hex(5), "tipo": tipo, "historia": historia, "args": list(args), "rev": rev, "estado": "espera", "dono": dono,
                  "etapa": "Na fila", "parte": 0.0, "pedido": time.time(), "erro": None}
             self.trabalhos[t["id"]] = t
             self.cond.notify_all()
@@ -36,6 +36,10 @@ class Fila:
     def ver(self, historia=None):
         with self.cond:
             return [self._ver(t) for t in self.trabalhos.values() if historia in (None, t["historia"])]
+
+    def historia_de(self, tid):
+        with self.cond:
+            return (self.trabalhos.get(tid) or {}).get("historia")
 
     def cancelar(self, tid=None, historia=None):
         with self.cond:
@@ -47,9 +51,11 @@ class Fila:
                         self.trabalhos.pop(t["id"], None)
             self.cond.notify_all()
 
-    @staticmethod
-    def _ver(t):
-        return {k: v for k, v in t.items() if k != "proc"}
+    def _ver(self, t):
+        v = {k: v for k, v in t.items() if k not in ("proc", "dono")}
+        if t["estado"] == "espera" and any(o["estado"] == "fazendo" and o["dono"] != t["dono"] for o in self.trabalhos.values()):
+            v["etapa"] = "Esperando o vídeo de outra pessoa"
+        return v
 
     @staticmethod
     def _parar(t):
@@ -67,7 +73,8 @@ class Fila:
             with self.cond:
                 while not (espera := [t for t in self.trabalhos.values() if t["estado"] == "espera"]):
                     self.cond.wait()
-                t = min(espera, key=lambda t: (PRIORIDADE.get(t["tipo"], 1), t["pedido"]))
+                t = min(espera, key=lambda t: (PRIORIDADE.get(t["tipo"], 1), self.vez.get(t["dono"], 0), t["pedido"]))   # reveza as pessoas
+                self.vez[t["dono"]] = time.time()
                 t.update(estado="fazendo", etapa="Começando", comecou=time.time())
                 try:
                     t["proc"] = subprocess.Popen([sys.executable, "-m", "crecrole.trabalho", t["tipo"], t["historia"], *t["args"]],

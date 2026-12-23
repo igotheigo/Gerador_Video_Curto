@@ -18,7 +18,7 @@ AJUSTES = {"camera": "auto", "foco": [0.5, 0.5], "mov": "respira", "tam": 0.6, "
            "sombra": True, "repetir": 0, "inicio": 0.0, "som_clipe": False}
 VOZ_PADRAO = {"modo": "narrador", "narrador": {"voz": "local:alex", "vel": 0, "tom": 0},
               "personagens": {}, "pronuncias": {}, "nao_personagens": []}
-LEGENDA_PADRAO = {"ligada": True, "cor": "amarelo", "posicao": "baixo", "maiusculas": False}
+LEGENDA_PADRAO = {"ligada": True, "cor": "amarelo", "posicao": "meio", "maiusculas": False}
 MUSICA_PADRAO = {"arq": None, "volume": 0.5}
 
 
@@ -44,16 +44,30 @@ def salvar(h, mudou=True):
     return h
 
 
-def listar():
+def listar(dono):
+    """As historias de uma pessoa, da mais recente para a mais antiga."""
     hs = [ler_json(p) for p in HISTORIAS.glob("*/historia.json")]
-    return sorted((h for h in hs if h), key=lambda h: -h.get("mudada", 0))
+    return sorted((h for h in hs if h and h.get("dono") == dono), key=lambda h: -h.get("mudada", 0))
 
 
-def nova(titulo):
-    """Historia nova ja nasce com as vozes, os personagens e a legenda da ultima que voce mexeu."""
+def adotar(dono):
+    """As historias de antes dos usuarios passam a ser do administrador."""
     with trava:
-        antes = next(iter(listar()), {})
-        h = {"id": time.strftime("%y%m%d") + secrets.token_hex(4), "titulo": limpar_titulo(titulo), "criada": int(time.time()),
+        for h in listar(None):
+            gravar_json(pasta(h["id"]) / "historia.json", {**h, "dono": dono})
+
+
+def ocupa(dono):
+    """(quantas historias, MB no disco)"""
+    hs = listar(dono)
+    return len(hs), round(sum(p.stat().st_size for h in hs for p in pasta(h["id"]).rglob("*") if p.is_file()) / 1e6, 1)
+
+
+def nova(titulo, dono):
+    """Historia nova ja nasce com as vozes, os personagens e a legenda da ultima que a pessoa mexeu."""
+    with trava:
+        antes = next(iter(listar(dono)), {})
+        h = {"id": time.strftime("%y%m%d") + secrets.token_hex(4), "dono": dono, "titulo": limpar_titulo(titulo), "criada": int(time.time()),
              "rev": 0, "cor": (antes.get("cor", 3) + 1) % 4, "roteiro": "", "cenas": [], "guardadas": [],
              "voz": copy.deepcopy(antes.get("voz") or VOZ_PADRAO), "legenda": dict(antes.get("legenda") or LEGENDA_PADRAO),
              "musica": dict(MUSICA_PADRAO, volume=(antes.get("musica") or MUSICA_PADRAO)["volume"]), "saidas": {}}

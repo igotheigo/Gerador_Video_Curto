@@ -97,8 +97,8 @@ def ler_wav(caminho):
 class gravando:
     """Escreve num arquivo temporario ao lado e so troca no fim: nunca fica arquivo pela metade."""
 
-    def __init__(self, caminho):
-        self.fim = Path(caminho)
+    def __init__(self, caminho, modo=0o644):
+        self.fim, self.modo = Path(caminho), modo
 
     def __enter__(self):
         self.fim.parent.mkdir(parents=True, exist_ok=True)
@@ -109,14 +109,14 @@ class gravando:
 
     def __exit__(self, tipo, *_):
         if tipo is None:
-            os.chmod(self.tmp, 0o644)
+            os.chmod(self.tmp, self.modo)
             os.replace(self.tmp, self.fim)
         else:
             self.tmp.unlink(missing_ok=True)
 
 
-def gravar_json(caminho, dados):
-    with gravando(caminho) as tmp:
+def gravar_json(caminho, dados, modo=0o644):
+    with gravando(caminho, modo) as tmp:
         tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
