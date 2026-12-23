@@ -1,8 +1,8 @@
 # Crecrole - instala ou atualiza o gerador de videos na VM. Cole tudo e de Enter.
 bash <<'INSTALAR'
 # Crecrole - instalacao e atualizacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=6b51197fe1a55ff10aafa3456b00defbde02476b
-RESUMO=8636d73b539d5bfd8ae38c0b9bbb2631a5d13b30376a5a00d9ae66fd24c059fc
+REV=8aed83d34e196be35093a5f116f9f3d823284bb3
+RESUMO=8dbce09fc9e4b111ef7fbc53f5e2aed08d51e2e923a0189059fd1c385b447233
 REPO=igotheigo/Gerador_Video_Curto
 IP=${CR_IP:-100.80.17.50}
 BASE=${CR_BASE:-/opt/crecrole}
@@ -157,7 +157,7 @@ echo "   $DIZH"
 echo
 if [ "$VOZ" = 1 ]; then echo "PRONTO: Crecrole no ar em $URL"; else
   echo "ATENCAO: Crecrole no ar em $URL, mas a voz da Microsoft nao respondeu a esta VM:"
-  grep '^VOZ_' "$TMP/teste.log" | tail -1 | cut -c1-190
+  grep '^VOZ_' "$TMP/teste.log" | tail -1 | sed 's/^VOZ_[A-Z]* /   /' | cut -c1-190
   echo "   O resto funciona. Use as vozes sem internet (Dora, Alex, Santa) ou a sua gravacao."; fi
 echo "Conferido: arquivos (sha256), pagina respondendo, video de teste 1080x1920$( [ "$VOZ" = 1 ] && echo ', voz com o tempo de cada palavra')."
 echo
