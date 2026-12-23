@@ -13,7 +13,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
 | `crecrole/plano.py` | linha do tempo e pedido de montagem de cada cena |
 | `crecrole/movimento.py`, `legenda.py`, `cena.py` | câmera, tremor, personagem, legenda e os quadros da cena |
-| `crecrole/som.py` | mistura, música que abaixa na fala, volume em -14 LUFS |
+| `crecrole/som.py` | mistura, música e efeitos que abaixam na fala, volume em -14 LUFS |
 | `crecrole/trabalho.py` | faz um trabalho inteiro num processo à parte |
 | `crecrole/fila.py`, `servidor.py` | fila (um por vez) e rotas |
 | `crecrole/static/` | página, em módulos JS sem etapa de build |
@@ -29,7 +29,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
 - A VM não tem faixas livres para redes novas do Docker: manter `network_mode: bridge`.
 - O repositório é público: nada de roteiros, imagens ou vídeos do Igor aqui.
-- Voz padrão é a do servidor (Kokoro, Apache-2.0): o Igor quer monetizar e a Microsoft não licencia as do Edge para isso. Manter o aviso na tela.
+- Voz padrão é a do servidor (Kokoro, Apache-2.0): o Igor quer monetizar e nenhum documento público da Microsoft diz se as do Edge podem ser usadas assim. Manter o aviso na tela.
 - O `onnxruntime` vem com telemetria ligada; `ORT_DISABLE_TELEMETRY=1` (config.py e Dockerfile) desliga. Não tirar.
 - `sherpa-onnx` fica em 1.13.8: a série 2 tirou o fonetizador e o Kokoro deixa de falar português.
 - Visual: literatura de cordel (papel colorido, tinta azul-escura, capa em xilogravura). Um elemento marcante, o resto quieto.

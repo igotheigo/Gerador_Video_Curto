@@ -1,7 +1,7 @@
 """Narracao: Kokoro (roda no servidor, uso comercial livre), Edge TTS (internet) ou a gravacao do Igor.
 
-O Edge TTS usa o "Ler em voz alta" do navegador por um caminho nao oficial, e a Microsoft nao publicou licenca para
-videos monetizados. Por isso as vozes do servidor sao o padrao e a tela avisa quando alguem escolhe uma do Edge.
+O Edge TTS usa o "Ler em voz alta" do navegador por um caminho nao oficial, e nenhum documento publico da Microsoft diz
+se o audio pode entrar em video monetizado. Por isso as vozes do servidor sao o padrao e a tela avisa quem escolhe o Edge.
 
 Cada fala vira um .wav de 48 kHz ja aparado e com volume igualado, mais um .json com o tempo de cada palavra.
 O nome do arquivo e um resumo do pedido, entao so o que mudou e gerado de novo.

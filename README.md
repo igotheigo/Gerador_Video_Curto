@@ -51,8 +51,9 @@ Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d
 | FFmpeg (do pacote imageio-ffmpeg) e OpenCV | imagem e som | GPL-3.0 e Apache-2.0 |
 | Montserrat, Londrina Solid e Cabin | letras | OFL-1.1 |
 
-**Vozes do Edge e monetização:** o acesso é não oficial e a Microsoft [não publicou licença](https://learn.microsoft.com/en-us/answers/questions/6102333/is-microsoft-edge-tts-permitted-for-commercial-use)
-para vídeos monetizados. Por isso o padrão são as vozes do servidor.
+**Vozes do Edge e monetização:** o acesso é não oficial, e
+[nenhum documento público da Microsoft diz](https://learn.microsoft.com/answers/a/12839267) se o áudio pode ser usado
+para ganhar dinheiro (resposta de um moderador do fórum dela, junho de 2026). Por isso o padrão são as vozes do servidor.
 
 Os três modelos (126, 279 e 170 MB) são baixados na instalação ou no primeiro uso e ficam em `dados/modelos`.
 Os efeitos sonoros básicos são sintetizados por [`extras/gerar_sons.py`](extras/gerar_sons.py).
