@@ -22,7 +22,7 @@ export function telaCenas(el) {
     return;
   }
   const faltam = d.cenas.filter((c) => c.falta).length;
-  pintar(el, html`<div class="linha" style="justify-content:space-between"><h2>${faltam ? `Faltam ${plural(faltam, 'cena', 'cenas')}` : 'Todas as cenas prontas'}</h2>
+  pintar(el, html`<div class="linha" style="justify-content:space-between"><h2>${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} ${plural(faltam, 'cena', 'cenas')}` : 'Todas as cenas prontas'}</h2>
       <button class="bt papel" id="varios">${icone('sobe')}Enviar vários arquivos</button></div>
     <p class="leve mini">Dê aos arquivos o número da cena: <code>08.mp4</code>, <code>12 fundo.png</code>, <code>12 personagem.png</code>. Várias imagens com o mesmo número viram poses.</p>
     <ol class="cenas">${d.cenas.map((c, i) => html`<li><a href="#/h/${d.id}/cenas/${c.id}"><span class="num">${i + 1}</span>${miniatura(c)}
@@ -194,7 +194,7 @@ function arrastar(p, b, c) {
   b.onpointerdown = (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
-    const r = p.getBoundingClientRect(), a = c.ajustes, x0 = a.x - e.clientX / r.width, y0 = a.y - e.clientY / r.height;
+    const r = p.getBoundingClientRect(), a = cenaAtual().ajustes, x0 = a.x - e.clientX / r.width, y0 = a.y - e.clientY / r.height;
     const limite = (v, m, M) => Math.min(M, Math.max(m, v));
     b.onpointermove = (m) => { a.x = limite(x0 + m.clientX / r.width, -0.3, 1.3); a.y = limite(y0 + m.clientY / r.height, 0.1, 1.6); posicionar(b, a); };
     b.onpointerup = b.onpointercancel = () => { b.onpointermove = b.onpointerup = b.onpointercancel = null; salvar(c.id, { x: a.x, y: a.y }); };
@@ -207,7 +207,7 @@ function enquadrar(p, c, el, f) {
   p.onpointerdown = (e) => {
     e.preventDefault();
     p.setPointerCapture(e.pointerId);
-    const r = p.getBoundingClientRect(), a = c.ajustes, escala = Math.max(r.width / f.w, r.height / f.h);
+    const r = p.getBoundingClientRect(), a = cenaAtual().ajustes, escala = Math.max(r.width / f.w, r.height / f.h);
     const sx = f.w * escala - r.width, sy = f.h * escala - r.height, [x0, y0] = a.foco, limite = (v) => Math.min(1, Math.max(0, v));
     p.onpointermove = (m) => { a.foco = [sx > 2 ? limite(x0 - (m.clientX - e.clientX) / sx) : x0, sy > 2 ? limite(y0 - (m.clientY - e.clientY) / sy) : y0]; el.style.objectPosition = `${a.foco[0] * 100}% ${a.foco[1] * 100}%`; };
     p.onpointerup = p.onpointercancel = () => { p.onpointermove = p.onpointerup = p.onpointercancel = null; salvar(c.id, { foco: a.foco }); };
@@ -220,8 +220,8 @@ function ligar(c, tipo) {
   $$('[name=tipo]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudarCena(c.id, { tipo: r.value }); desenhar(); }); });
   $$('[data-ajuste]', el).forEach((x) => {
     const campo = x.dataset.ajuste, ler = () => x.type === 'checkbox' ? x.checked : x.type === 'range' ? +x.value : x.value;
-    if (x.type === 'range') x.oninput = () => { $('output', x.parentElement).textContent = DIZ[campo](x.value); c.ajustes[campo] = +x.value; const b = $('.boneco'); if (b) posicionar(b, c.ajustes); };
-    x.onchange = async () => { c.ajustes[campo] = ler(); await salvar(c.id, { [campo]: ler() }); if (!aberta) return; const n = cenaAtual(); if (['repetir', 'espelhar', 'inicio'].includes(campo) && n) montarPalco(n, tipo); if (campo === 'inicio') desenhar(); };
+    if (x.type === 'range') x.oninput = () => { const a = cenaAtual().ajustes, b = $('.boneco'); $('output', x.parentElement).textContent = DIZ[campo](x.value); a[campo] = +x.value; if (b) posicionar(b, a); };
+    x.onchange = async () => { await salvar(c.id, { [campo]: ler() }); const n = aberta?.cid === c.id && cenaAtual(); if (!n) return; if (['repetir', 'espelhar', 'inicio'].includes(campo)) montarPalco(n, tipo); if (campo === 'inicio') desenhar(); };
   });
   $$('[data-enviar]', el).forEach((b) => { b.onclick = () => tentar(async () => {
     const papel = b.dataset.enviar, varios = papel === 'pose' || papel === 'personagem';

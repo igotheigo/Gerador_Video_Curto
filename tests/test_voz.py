@@ -39,7 +39,7 @@ async def _sem_espera(*_a, **_k):
 
 def test_lista_de_vozes(edge):
     (voz.DADOS / "vozes-edge.json").unlink(missing_ok=True)
-    assert len(voz.vozes()) == 6                            # sem lista guardada: 3 basicas do Edge + 3 locais
+    assert len(voz.vozes()) == 6                            # sem lista guardada: 3 do servidor + 3 basicas do Edge
     assert voz.atualizar_vozes()
     v = {x["id"]: x for x in voz.vozes()}
     assert v["edge:pt-BR-ThalitaMultilingualNeural"]["nome"] == "Thalita"

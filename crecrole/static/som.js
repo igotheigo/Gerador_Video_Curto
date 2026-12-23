@@ -3,7 +3,7 @@ import { $, $$, api, base, confirmar, cru, enviar, escolherArquivos, html, icone
 import { H, mudar } from './historia.js';
 
 let dados = null;
-const GRUPOS = [['edge', 'Microsoft Edge'], ['local', 'Sem internet'], ['outras', 'Outros sotaques']];
+const GRUPOS = [['local', 'Do servidor, livres para uso comercial'], ['edge', 'Microsoft Edge'], ['outras', 'Microsoft Edge, outros sotaques']];
 
 export async function telaSom(el) {
   pintar(el, html`<p class="leve">Abrindo as vozes…</p>`);
@@ -29,6 +29,8 @@ function umaVoz(v, quem) {
     <div class="linha larga"><button class="bt menor" data-ouvir>${icone('toca')}Ouvir</button>${quem === '' ? '' : html`<button class="bt menor quieto" data-tirar>${icone('lixo')}Tirar personagem</button>`}</div></div>`;
 }
 
+const usaEdge = () => { const v = H.d.voz; return [v.narrador, ...(v.modo === 'narrador' ? [] : Object.values(v.personagens))].some((x) => x.voz.startsWith('edge:')); };
+
 const MODOS = [['narrador', 'Um narrador só', 'A mesma voz lê tudo, até as falas dos personagens.'], ['personagens', 'Uma voz por personagem', 'O narrador lê a história e cada personagem fala com a sua voz.'],
   ['gravacao', 'Minha gravação', 'Você grava ou envia o áudio de cada cena. Onde faltar, entram as vozes escolhidas aqui.']];
 
@@ -37,6 +39,7 @@ function vozes() {
   pintar(el, html`<h2>Quem narra</h2><fieldset class="opcoes"><legend class="so-leitor">Quem narra</legend>${MODOS.map(([m, nome, diz]) => html`<label><input type="radio" name="modo" value="${m}" ${m === v.modo ? cru('checked') : ''}><b>${nome}</b><span>${diz}</span></label>`)}</fieldset>
     ${v.modo === 'gravacao' ? html`<p class="nota">Abra cada cena para enviar a sua voz. ${H.d.cenas.filter((c) => c.gravacao).length} de ${H.d.cenas.length} já têm gravação.</p>` : ''}
     <div>${umaVoz(v.narrador, '')}${v.modo === 'narrador' ? '' : nomes.map((n) => umaVoz(v.personagens[n], n))}</div>
+    <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>A Microsoft não publicou licença para usar as vozes do Edge em vídeos que dão dinheiro. Para monetizar, prefira Dora, Alex, Santa ou a sua gravação.</p>
     ${v.modo === 'narrador' && nomes.length ? html`<p class="leve">Personagens guardados: ${nomes.join(', ')}. As vozes deles valem no modo “Uma voz por personagem”.</p>` : ''}
     <form class="linha" id="f-nome"><label class="campo" style="flex:1;min-width:11rem"><span>Novo personagem</span><input type="text" maxlength="40" placeholder="Guarda" autocomplete="off"></label><button class="bt" style="align-self:end">Criar</button></form>
     <label class="campo"><span>Nomes difíceis de falar</span><textarea id="pronuncias" rows="3" placeholder="Crecrole = Crecróle">${Object.entries(v.pronuncias).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea></label>
@@ -45,7 +48,7 @@ function vozes() {
   $$('.voz', el).forEach((bloco) => {
     const quem = bloco.dataset.quem, ler = () => Object.fromEntries($$('[data-campo]', bloco).map((x) => [x.dataset.campo, x.type === 'range' ? +x.value : x.value]));
     $$('input[type=range]', bloco).forEach((x) => { x.oninput = () => { $('output', x.parentElement).textContent = x.dataset.campo === 'vel' ? passo(x.value, '%', '%') : passo(x.value, ' agudo', ' grave'); }; });
-    $$('[data-campo]', bloco).forEach((x) => { x.onchange = () => tentar(() => mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } })); });
+    $$('[data-campo]', bloco).forEach((x) => { x.onchange = () => tentar(async () => { await mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } }); $('#so-edge').hidden = !usaEdge(); }); });
     $('[data-ouvir]', bloco).onclick = (e) => ouvirVoz(e.currentTarget, ler(), quem);
     if ($('[data-tirar]', bloco)) $('[data-tirar]', bloco).onclick = async () => {
       if (!await confirmar(`Tirar ${quem}?`, `As linhas “${quem}: …” do roteiro voltam a ser lidas como narração, com o nome junto.`, 'Tirar')) return;
