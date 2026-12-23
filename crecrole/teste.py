@@ -3,6 +3,7 @@
 Imprime VIDEO_OK / VIDEO_FALHOU e VOZ_OK / VOZ_FALHOU. A voz fala com o servico de verdade da Microsoft.
 """
 import tempfile
+import unicodedata
 from pathlib import Path
 
 from . import banco, voz
@@ -12,7 +13,8 @@ from .ferramentas import examinar
 
 
 def ascii(e):
-    return str(e).encode("ascii", "ignore").decode()[:300]
+    """Sem acentos: o texto aparece no terminal da VM."""
+    return unicodedata.normalize("NFD", str(e)).encode("ascii", "ignore").decode()[:300]
 
 
 def principal():

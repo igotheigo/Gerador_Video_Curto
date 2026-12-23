@@ -8,6 +8,7 @@ import copy
 import os
 import re
 import sys
+import unicodedata
 
 import yaml
 
@@ -16,6 +17,11 @@ MIDIA = re.compile(r"m[ií]dia|jellyfin|navidrome|kavita|romm|picocluster|audiob
 
 class Recuso(Exception):
     pass
+
+
+def ascii(e):
+    """Sem acentos: o texto aparece no terminal da VM."""
+    return unicodedata.normalize("NFD", str(e)).encode("ascii", "ignore").decode()
 
 
 def mapa(no, chave):
@@ -67,7 +73,7 @@ def cartao(itens, dados_itens, endereco, traco):
     alvo = next((x["target"] for x in dados_itens if isinstance(x, dict) and x.get("target")), None)
     c = {"name": "Crecrole"}
     c.update({"logo": f"{endereco}/s/icone-192.png"} if usa_logo else {"icon": "fas fa-film"})
-    c.update({"subtitle": "Gerador de videos curtos", "url": endereco})
+    c.update({"subtitle": "Gerador de vídeos curtos", "url": endereco})
     if alvo:
         c["target"] = alvo
     e = " " * traco
@@ -149,10 +155,10 @@ def principal(acao, caminho, endereco):
             print("HOMER_NADA", diz)
             return 0
         gravar(caminho, velho, novo.encode("utf-8"))
-        print("HOMER_OK", diz.encode("ascii", "ignore").decode())
+        print("HOMER_OK", ascii(diz))
         return 0
     except (Recuso, UnicodeDecodeError, OSError) as e:
-        print("HOMER_RECUSEI", str(e).encode("ascii", "ignore").decode())
+        print("HOMER_RECUSEI", ascii(e))
         return 1
 
 

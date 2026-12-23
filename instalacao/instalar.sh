@@ -156,7 +156,7 @@ echo "   $DIZH"
 echo
 if [ "$VOZ" = 1 ]; then echo "PRONTO: Crecrole no ar em $URL"; else
   echo "ATENCAO: Crecrole no ar em $URL, mas a voz da Microsoft nao respondeu a esta VM:"
-  grep '^VOZ_' "$TMP/teste.log" | tail -1 | cut -c1-190
+  grep '^VOZ_' "$TMP/teste.log" | tail -1 | sed 's/^VOZ_[A-Z]* /   /' | cut -c1-190
   echo "   O resto funciona. Use as vozes sem internet (Dora, Alex, Santa) ou a sua gravacao."; fi
 echo "Conferido: arquivos (sha256), pagina respondendo, video de teste 1080x1920$( [ "$VOZ" = 1 ] && echo ', voz com o tempo de cada palavra')."
 echo
