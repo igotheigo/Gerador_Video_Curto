@@ -51,6 +51,101 @@ def arquivos():
     return [*lote, str(d / "04.mp4")], str(d / "baiao.wav"), str(d / "porta.wav")
 
 
+def gestos(g, cena=0):
+    """O que o APPLE.md pede dos gestos, com toque de verdade: seguir o dedo, resistir na borda, arremessar e agarrar no meio."""
+    cdp = g.context.new_cdp_session(g)
+
+    def dedo(pontos, soltar=True, ms=16):
+        for i, (x, y) in enumerate(pontos):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove" if i or not soltar and getattr(dedo, "preso", False) else "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            g.wait_for_timeout(ms)
+        dedo.preso = not soltar
+        if soltar:
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    def linha(x0, y0, x1, y1, n=8):
+        return [(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1)]
+    aberta = "document.querySelector('#caixa').open"
+    onde = "document.querySelector('#caixa').getBoundingClientRect().top"
+    volta = g.evaluate("location.hash")
+    raiz = "/".join(volta.split("/")[:3])
+    g.evaluate("h => { location.hash = h; }", raiz + "/roteiro")
+    g.locator("#roteiro").wait_for()
+
+    def abrir():
+        g.locator("#por-som").tap()
+        g.wait_for_timeout(700)
+        return g.evaluate(onde)
+    y = abrir()
+    dedo(linha(195, y + 12, 195, y + 92), soltar=False)                               # desce com o dedo, 1 para 1 (menos os 10 px de folga)
+    assert abs(g.evaluate(onde) - (y + 70)) < 4, (g.evaluate(onde), y)
+    dedo([(195, y + 92)] * 8)                                                          # parou e soltou: volta para o lugar
+    g.wait_for_timeout(700)
+    assert g.evaluate(aberta) and abs(g.evaluate(onde) - y) < 1
+    dedo(linha(195, y + 12, 195, y - 188), soltar=False)                              # para cima ela resiste
+    assert y - 130 < g.evaluate(onde) < y - 40, (g.evaluate(onde), y)
+    dedo([(195, y - 188)] * 8)
+    g.wait_for_timeout(700)
+    dedo(linha(195, y + 12, 195, y + 90, 4), ms=8)                                     # empurrao curto e rapido: vai embora
+    g.wait_for_timeout(700)
+    assert not g.evaluate(aberta)
+    y = abrir()
+    g.keyboard.press("Escape")                                                         # agarra no meio da saida e traz de volta
+    g.wait_for_timeout(30)
+    meio = g.evaluate("(() => { const c = document.querySelector('#caixa'); return [c.open, c.classList.contains('saindo'), c.getBoundingClientRect().top]; })()")
+    assert meio[:2] == [False, True] and y + 5 < meio[2] < 760, (y, meio)
+    dedo([(195, 825), (195, 700), (195, 560), (195, 420)] + [(195, 420)] * 8, ms=8)      # perto da borda de baixo: a janela ainda esta passando ali
+    g.wait_for_timeout(700)
+    assert g.evaluate(aberta) and abs(g.evaluate(onde) - y) < 1, g.evaluate(onde)
+    g.locator("#caixa li").nth(1).get_by_role("button", name="Ouvir").tap()           # tocar continua funcionando
+    g.mouse.click(195, 30)                                                             # fora da janela: fecha
+    g.wait_for_timeout(500)
+    assert g.evaluate("getComputedStyle(document.querySelector('#caixa')).display") == "none" and g.evaluate("document.querySelector('#app').style.transform") == ""
+
+    a, b = (g.locator(f"#abas a[data-aba={x}]").bounding_box() for x in ("roteiro", "som"))
+    cy = a["y"] + a["height"] / 2
+    dedo(linha(a["x"] + 40, cy, b["x"] + 40, cy, 14))                                  # leva a pilula ate Voz e som
+    expect(g.locator("#abas [aria-current]")).to_have_attribute("data-aba", "som")
+    g.wait_for_timeout(600)
+    p, b = g.locator("#abas .pilula").bounding_box(), g.locator("#abas a[data-aba=som]").bounding_box()
+    assert abs(p["x"] - b["x"]) < 1 and abs(p["width"] - b["width"]) < 1, (p, b)
+
+    g.evaluate("h => { location.hash = h; }", raiz + "/cenas")
+    g.locator(".cenas a").nth(cena).tap()
+    img = g.locator("#palco.arrasta img")
+    img.wait_for()
+    pal, foco = g.locator("#palco").bounding_box(), "parseFloat(document.querySelector('#palco img').style.objectPosition)"
+    x, cy = pal["x"] + 60, pal["y"] + 200
+    f0 = g.evaluate(foco)
+    dedo(linha(x, cy, x + 50, cy, 5), ms=8)                                            # empurrao: continua andando depois de soltar
+    f1 = g.evaluate(foco)
+    g.wait_for_timeout(700)
+    assert g.evaluate(foco) < f1 - 2 < f0, (f0, f1, g.evaluate(foco))
+    dedo(linha(x, cy, x + 120, cy, 6) * 1, ms=8)
+    g.wait_for_timeout(700)
+    dedo(linha(x, cy, x + 130, cy), soltar=False)                                      # ja na borda: estica e volta
+    estica = g.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('#palco img')).transform).e")
+    assert g.evaluate(foco) == 0 and 20 < estica < 110, (g.evaluate(foco), estica)
+    dedo([(x + 130, cy)] * 6)
+    g.wait_for_timeout(700)
+    assert g.evaluate("new DOMMatrix(getComputedStyle(document.querySelector('#palco img')).transform).e") == 0
+    g.reload()
+    img.wait_for()
+    assert g.evaluate(foco) == 0                                                       # ficou guardado onde parou
+
+    g.emulate_media(reduced_motion="reduce")
+    g.evaluate("h => { location.hash = h; }", raiz + "/roteiro")
+    g.locator("#por-som").tap()
+    for _ in range(6):                                                                 # menos movimento: so aparece, nada desliza
+        assert g.evaluate("[document.querySelector('#caixa').style.transform, document.querySelector('#app').style.transform, document.querySelector('.corpo').style.transform].join('')") == ""
+        g.wait_for_timeout(40)
+    g.keyboard.press("Escape")
+    g.wait_for_timeout(500)
+    assert not g.evaluate(aberta)
+    g.emulate_media(reduced_motion="no-preference")
+    g.evaluate("h => { location.hash = h; }", volta)
+
+
 def principal():
     from edge_falso import EdgeFalso
     edge, porta = EdgeFalso().subir(), porta_livre()
@@ -99,9 +194,9 @@ def principal():
             g.get_by_role("button", name="Criar conta").tap()
 
             passo("primeira historia")
-            expect(g.get_by_role("button", name="Escreva a primeira história")).to_be_visible()
+            expect(g.get_by_role("button", name="Escrever história")).to_be_visible()
             foto("vazio")
-            g.get_by_role("button", name="Escreva a primeira história").tap()
+            g.get_by_role("button", name="Escrever história").tap()
             g.get_by_label("Título").fill("A flecha")
             g.keyboard.press("Enter")
             expect(g.get_by_role("link", name="Roteiro")).to_have_attribute("aria-current", "page")
@@ -274,6 +369,9 @@ def principal():
             b = boneco.bounding_box()
             assert abs((b["x"] + b["width"] / 2) - (a["x"] + a["width"] / 2 - 60)) < 3, (a, b)
 
+            passo("gestos: janela, abas, imagem e aviso seguem o dedo")
+            gestos(g)
+
             passo("convidar outra pessoa")
             fim = g.evaluate("location.hash")
             g.evaluate("location.hash = '#/conta'")
@@ -297,20 +395,23 @@ def principal():
             m.keyboard.press("Enter")
             expect(m.get_by_role("heading", name="Olá, Maria")).to_be_visible()
             m.get_by_role("button", name="Mostrar").tap()
-            m.get_by_label("Senha nova").fill("arara azul 77")
+            m.get_by_label("Senha", exact=True).fill("arara")
+            expect(m.locator("#medida")).to_have_text("Faltam 3 letras ou números.")      # avisa enquanto digita
+            m.get_by_label("Senha", exact=True).fill("arara azul 77")
+            expect(m.locator("#medida")).to_have_text("Tamanho certo.")
             m.screenshot(path=FOTOS / "maria-senha.png")
             m.get_by_role("button", name="Guardar senha").tap()
-            expect(m.get_by_role("button", name="Escreva a primeira história")).to_be_visible()      # nao ve as do Igor
+            expect(m.get_by_role("button", name="Escrever história")).to_be_visible()      # nao ve as do Igor
             m.screenshot(path=FOTOS / "maria-varal.png")
             m.goto(base + "#/h/" + fim.split("/")[2] + "/roteiro")                    # endereco copiado do Igor
-            expect(m.get_by_role("button", name="Escreva a primeira história")).to_be_visible()
+            expect(m.get_by_role("button", name="Escrever história")).to_be_visible()
             m.get_by_role("link", name="Conta de Maria").tap()
             expect(m.get_by_role("button", name="Sair", exact=True)).to_be_visible()
             assert m.get_by_text("Pessoas").count() == 0
 
             passo("a sessao cai no meio do texto e nada se perde")
             m.evaluate("location.hash = '#/'")
-            m.get_by_role("button", name="Escreva a primeira história").tap()
+            m.get_by_role("button", name="Escrever história").tap()
             m.get_by_label("Título").fill("A cuia")
             m.keyboard.press("Enter")
             m.locator("#roteiro").tap()
@@ -326,29 +427,36 @@ def principal():
             assert m.evaluate("document.documentElement.scrollWidth") <= 360
 
             passo("suspender tira a pessoa na hora")
-            g.get_by_role("button", name="Suspender").tap()
-            g.locator("#caixa").get_by_role("button", name="Suspender").tap()
+            g.get_by_label("Pode entrar").tap()
+            expect(g.locator("#recados")).to_contain_text("não consegue mais entrar")
+            g.get_by_role("button", name="Desfazer").tap()
+            expect(g.locator(".pessoas li")).not_to_contain_text("Suspenso")
+            g.get_by_label("Pode entrar").tap()
             expect(g.locator(".pessoas li")).to_contain_text("Suspenso")
             m.reload()
             m.get_by_label("Nome").fill("Maria")
             m.get_by_label("Senha", exact=True).fill("arara azul 77")
             m.get_by_role("button", name="Entrar").tap()
             expect(m.get_by_role("alert")).to_contain_text("suspenso")
-            g.get_by_role("button", name="Apagar", exact=True).tap()
+            g.get_by_role("button", name="Mais opções de Maria").tap()
+            foto("menu")
+            g.get_by_role("menuitem", name="Apagar Maria").tap()
             foto("apagar-pessoa")
-            g.get_by_role("button", name="Apagar Maria").tap()
+            g.locator("#caixa").get_by_role("button", name="Apagar Maria").tap()
             expect(g.locator(".pessoas")).to_have_count(0)
             ctx2.close()
-            g.evaluate("h => { location.hash = h; }", fim)
+            g.evaluate("h => { location.hash = h; }", "/".join(fim.split("/")[:3]) + "/cenas")
+            expect(g.locator(".cenas")).to_be_visible()
 
-            passo("varal e apagar")
-            g.get_by_role("link", name="Voltar para as histórias").tap()
-            expect(g.locator(".folheto").nth(1)).to_contain_text("A flecha")
-            foto("varal")
-            g.locator(".folheto").nth(1).tap()
-            g.get_by_role("button", name="Apagar história").tap()
+            passo("lista de historias e apagar")
+            g.get_by_role("link", name="Histórias").tap()
+            expect(g.locator(".historia").nth(0)).to_contain_text("A flecha")
+            foto("historias")
+            g.locator(".historia").nth(0).tap()
+            g.get_by_role("button", name="Mais opções").tap()
+            g.get_by_role("menuitem", name="Apagar história").tap()
             g.locator("#caixa").get_by_role("button", name="Apagar história").tap()
-            expect(g.get_by_role("button", name="Escreva a primeira história")).to_be_visible()
+            expect(g.get_by_role("button", name="Escrever história")).to_be_visible()
             largura = g.evaluate("document.documentElement.scrollWidth")
             assert largura <= 390, largura
             nav.close()

@@ -1,5 +1,5 @@
 // Aba Voz e som: quem narra, personagens, nomes dificeis, musica, efeitos e legenda.
-import { $, $$, api, base, confirmar, cru, enviar, escolherArquivos, html, icone, minutos, pintar, recado, tentar, tocar } from './nucleo.js';
+import { $, $$, api, base, confirmar, cru, enviar, escolherArquivos, html, icone, minutos, pintar, recado, reguas, tentar, tocar } from './nucleo.js';
 import { H, mudar } from './historia.js';
 
 let dados = null;
@@ -36,14 +36,15 @@ const MODOS = [['narrador', 'Um narrador só', 'A mesma voz lê tudo, até as fa
 
 function vozes() {
   const el = $('#s-voz'), v = H.d.voz, nomes = Object.keys(v.personagens);
-  pintar(el, html`<h2>Quem narra</h2><fieldset class="opcoes"><legend class="so-leitor">Quem narra</legend>${MODOS.map(([m, nome, diz]) => html`<label><input type="radio" name="modo" value="${m}" ${m === v.modo ? cru('checked') : ''}><b>${nome}</b><span>${diz}</span></label>`)}</fieldset>
+  pintar(el, html`<h2>Quem narra</h2><fieldset class="opcoes folha rente"><legend class="so-leitor">Quem narra</legend>${MODOS.map(([m, nome, diz]) => html`<label><b>${nome}</b><span>${diz}</span><input type="radio" name="modo" value="${m}" ${m === v.modo ? cru('checked') : ''}></label>`)}</fieldset>
     ${v.modo === 'gravacao' ? html`<p class="nota">Abra cada cena para enviar a sua voz. ${H.d.cenas.filter((c) => c.gravacao).length} de ${H.d.cenas.length} já têm gravação.</p>` : ''}
-    <div>${umaVoz(v.narrador, '')}${v.modo === 'narrador' ? '' : nomes.map((n) => umaVoz(v.personagens[n], n))}</div>
+    <div class="folha rente">${umaVoz(v.narrador, '')}${v.modo === 'narrador' ? '' : nomes.map((n) => umaVoz(v.personagens[n], n))}</div>
     <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>Nenhum documento público da Microsoft diz se as vozes do Edge podem ser usadas em vídeos que dão dinheiro. Dora, Alex e Santa têm licença que permite uso comercial.</p>
     ${v.modo === 'narrador' && nomes.length ? html`<p class="leve">Personagens guardados: ${nomes.join(', ')}. As vozes deles valem no modo “Uma voz por personagem”.</p>` : ''}
-    <form class="linha" id="f-nome"><label class="campo" style="flex:1;min-width:11rem"><span>Novo personagem</span><input type="text" maxlength="40" placeholder="Guarda" autocomplete="off"></label><button class="bt" style="align-self:end">Criar</button></form>
-    <label class="campo"><span>Nomes difíceis de falar</span><textarea id="pronuncias" rows="3" placeholder="Crecrole = Crecróle">${Object.entries(v.pronuncias).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea></label>
-    <p class="leve mini">Um por linha: como se escreve = como se fala. A legenda continua com o nome certo.</p>`);
+    <form class="linha folha" id="f-nome"><label class="campo" style="flex:1;min-width:11rem"><span>Novo personagem</span><input type="text" maxlength="40" placeholder="Guarda" autocomplete="off"></label><button class="bt" style="align-self:end">Criar</button></form>
+    <div class="folha pilha junta"><label class="campo"><span>Nomes difíceis de falar</span><textarea id="pronuncias" rows="3" placeholder="Crecrole = Crecróle">${Object.entries(v.pronuncias).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea></label>
+    <p class="leve mini">Um por linha: como se escreve = como se fala. A legenda continua com o nome certo.</p></div>`);
+  reguas(el);
   $$('[name=modo]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ voz: { modo: r.value } }); vozes(); }); });
   $$('.voz', el).forEach((bloco) => {
     const quem = bloco.dataset.quem, ler = () => Object.fromEntries($$('[data-campo]', bloco).map((x) => [x.dataset.campo, x.type === 'range' ? +x.value : x.value]));
@@ -51,9 +52,9 @@ function vozes() {
     $$('[data-campo]', bloco).forEach((x) => { x.onchange = () => tentar(async () => { await mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } }); $('#so-edge').hidden = !usaEdge(); }); });
     $('[data-ouvir]', bloco).onclick = (e) => ouvirVoz(e.currentTarget, ler(), quem);
     if ($('[data-tirar]', bloco)) $('[data-tirar]', bloco).onclick = async () => {
-      if (!await confirmar(`Tirar ${quem}?`, `As linhas “${quem}: …” do roteiro voltam a ser lidas como narração, com o nome junto.`, 'Tirar')) return;
-      const { [quem]: _, ...resto } = H.d.voz.personagens;
-      tentar(async () => { await mudar({ voz: { personagens: resto } }); vozes(); });
+      const antes = H.d.voz.personagens, { [quem]: _, ...resto } = antes, id = H.d.id, por = (personagens) => tentar(async () => { await mudar({ voz: { personagens } }); if ($('#s-voz')) vozes(); });
+      await por(resto);
+      recado(`${quem} saiu dos personagens. As falas voltam a ser narração.`, false, { nome: 'Desfazer', fazer: () => H.d?.id === id && por(antes) });
     };
   });
   $('#f-nome').onsubmit = (e) => { e.preventDefault(); const n = $('input', e.target).value.trim(); if (n) tentar(async () => {
@@ -80,13 +81,14 @@ async function ouvirVoz(b, v, quem) {
 function musica(lista) {
   const el = $('#s-musica'), m = { ...H.d.musica };
   if (!lista.some((x) => x.arq === m.arq)) m.arq = null;
-  pintar(el, html`<h2>Música de fundo</h2><ul class="lista">
+  pintar(el, html`<h2>Música de fundo</h2><ul class="lista folha rente">
       <li><label class="marca"><input type="radio" name="musica" value="" ${m.arq ? '' : cru('checked')}>Sem música</label></li>
       ${lista.map((x) => html`<li><label class="marca"><input type="radio" name="musica" value="${x.arq}" ${x.arq === m.arq ? cru('checked') : ''}><span>${x.nome} <span class="leve mini">${minutos(x.dur)}</span></span></label>
         <button class="bt menor quieto" data-ouvir="${x.arq}" aria-label="Ouvir ${x.nome}">${icone('toca')}</button>${x.tira ? html`<button class="bt menor quieto" data-tirar="${x.arq}" data-nome="${x.nome}" aria-label="Apagar ${x.nome}">${icone('lixo')}</button>` : ''}</li>`)}</ul>
-    <div class="linha"><button class="bt" id="mais-musica">${icone('sobe')}Enviar música</button></div>
-    ${m.arq ? html`<label class="campo"><span>Volume: <output>${Math.round(m.volume * 100)}%</output></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
+    <div class="linha"><button class="bt papel" id="mais-musica">${icone('sobe')}Enviar música</button></div>
+    ${m.arq ? html`<label class="campo folha"><span>Volume: <output>${Math.round(m.volume * 100)}%</output></span><input type="range" id="volume" min="0" max="1" step="0.05" value="${m.volume}"></label>` : ''}
     <p class="leve mini">A música e os efeitos abaixam sozinhos enquanto alguém fala. Para ganhar dinheiro com o vídeo, use só música que você pode usar comercialmente.</p>`);
+  reguas(el);
   $$('[name=musica]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ musica: { arq: r.value || null } }); musica(lista); }); });
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}musicas/${b.dataset.ouvir}/ouvir`, b); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar música?', `“${b.dataset.nome}” sai das histórias de todo mundo que usa.`, 'Apagar')) tentar(async () => { const l = await api(`musicas/${b.dataset.tirar}`, { metodo: 'DELETE' }); if (H.d.musica.arq === b.dataset.tirar) await mudar({ musica: { arq: null } }); musica(l); }); }; });
@@ -106,9 +108,9 @@ async function mandar(b, caminho, depois) {
 function efeitos(lista) {
   const el = $('#s-sons');
   pintar(el, html`<h2>Efeitos sonoros</h2><p class="leve">Escreva <code>[som: nome]</code> no roteiro. Valem para todas as histórias.</p>
-    <ul class="lista">${lista.map((s) => html`<li><span>${s.nome}${s.basico ? '' : html` <span class="leve mini">enviado</span>`}</span><button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button>
+    <ul class="lista folha rente">${lista.map((s) => html`<li><span>${s.nome}${s.basico ? '' : html` <span class="leve mini">enviado</span>`}</span><button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button>
       ${!s.tira ? '' : html`<button class="bt menor quieto" data-tirar="${s.nome}" aria-label="Apagar ${s.nome}">${icone('lixo')}</button>`}</li>`)}</ul>
-    <form class="linha" id="f-som"><label class="campo" style="flex:1;min-width:11rem"><span>Nome do som novo</span><input type="text" maxlength="40" placeholder="porta" autocomplete="off"></label><button class="bt" style="align-self:end">${icone('sobe')}Enviar som</button></form>`);
+    <form class="linha folha" id="f-som"><label class="campo" style="flex:1;min-width:11rem"><span>Nome do som novo</span><input type="text" maxlength="40" placeholder="porta" autocomplete="off"></label><button class="bt" style="align-self:end">${icone('sobe')}Enviar som</button></form>`);
   $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}sons/${encodeURIComponent(b.dataset.ouvir)}/ouvir`, b); });
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar som?', `“${b.dataset.tirar}” deixa de tocar nas histórias que usam esse nome.`, 'Apagar')) tentar(async () => efeitos(await api(`sons/${encodeURIComponent(b.dataset.tirar)}`, { metodo: 'DELETE' }))); }; });
   $('#f-som').onsubmit = (e) => { e.preventDefault(); const nome = $('input', e.target).value.trim(); mandar($('button', e.target), () => `sons?nome=${encodeURIComponent(nome)}`, (l) => { efeitos(l); recado('Som guardado.'); }); };
@@ -117,11 +119,11 @@ function efeitos(lista) {
 const NOMES_COR = { amarelo: 'Amarelo', verde: 'Verde', laranja: 'Laranja', azul: 'Azul' };
 function legenda() {
   const el = $('#s-legenda'), g = H.d.legenda, cor = dados.cores[g.cor], T = (t) => g.maiusculas ? t.toUpperCase() : t;
-  pintar(el, html`<h2>Legenda</h2><label class="marca"><input type="checkbox" id="ligada" ${g.ligada ? cru('checked') : ''}>Mostrar legenda no vídeo</label>
+  pintar(el, html`<h2>Legenda</h2><div class="folha pilha"><label class="marca"><input type="checkbox" id="ligada" ${g.ligada ? cru('checked') : ''}>Mostrar legenda no vídeo</label>
     ${g.ligada ? html`<div class="amostra-legenda" aria-hidden="true"><div>${T('cortou')} <span style="color:${cor}">${T('a corda')}</span></div></div>
       <fieldset class="cores"><legend class="so-leitor">Cor da palavra falada</legend>${Object.entries(dados.cores).map(([n, c]) => html`<label><input type="radio" name="cor" value="${n}" ${n === g.cor ? cru('checked') : ''}><i style="background:${c}"></i><span class="so-leitor">${NOMES_COR[n]}</span></label>`)}</fieldset>
       <label class="campo"><span>Lugar</span><select id="posicao"><option value="meio" ${g.posicao === 'meio' ? cru('selected') : ''}>No meio, livre dos botões</option><option value="baixo" ${g.posicao === 'baixo' ? cru('selected') : ''}>Embaixo, os botões das redes podem cobrir</option></select></label>
-      <label class="marca"><input type="checkbox" id="maiusculas" ${g.maiusculas ? cru('checked') : ''}>Tudo em maiúsculas</label>` : ''}`);
+      <label class="marca"><input type="checkbox" id="maiusculas" ${g.maiusculas ? cru('checked') : ''}>Tudo em maiúsculas</label>` : ''}</div>`);
   const muda = (x) => tentar(async () => { await mudar({ legenda: x }); legenda(); });
   $('#ligada').onchange = (e) => muda({ ligada: e.target.checked });
   $$('[name=cor]', el).forEach((r) => { r.onchange = () => muda({ cor: r.value }); });

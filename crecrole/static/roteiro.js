@@ -13,7 +13,7 @@ export function telaRoteiro(el) {
         <textarea id="roteiro" spellcheck="true" autocapitalize="sentences" placeholder="Escreva uma frase por linha. Cada linha vira uma cena.">${H.d.roteiro}</textarea></div>
       <span id="guardado" class="leve mini" role="status"></span></div>
     <div id="contas" class="pilha junta"></div>
-    <details class="ajuda"><summary>Como escrever</summary><dl>
+    <details class="ajuda folha rente"><summary>Como escrever</summary><dl>
       <div><dt>Uma linha, uma cena</dt><dd>Cada linha tem a sua imagem. Para outra fala na mesma imagem, comece a linha com <code>+</code>.</dd></div>
       <div><dt><code>Guarda: Solte a princesa!</code></dt><dd>Fala de personagem. O nome precisa estar na lista de personagens, em Voz e som.</dd></div>
       <div><dt><code>[tremor]</code></dt><dd>A câmera treme. Pode ser <code>[tremor: leve]</code> ou <code>[tremor: forte]</code>.</dd></div>
@@ -65,8 +65,8 @@ async function escolherSom() {
   const sons = await tentar(() => api('sons'));
   if (!sons) return null;
   return caixa(html`<h2>Qual som?</h2><ul class="lista">${sons.map((s) => html`<li><span>${s.nome}</span>
-    <button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button><button class="bt menor" data-valor="${s.nome}">Usar</button></li>`)}</ul>
-    <div class="fim"><button class="bt quieto" data-valor="">Voltar</button></div>`, (d) => {
+    <button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button><button class="bt menor papel" data-valor="${s.nome}">Usar</button></li>`)}</ul>
+    <div class="fim"><button class="bt" data-valor="">Cancelar</button></div>`, (d) => {
     $$('[data-ouvir]', d).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); tocar(`${base}sons/${encodeURIComponent(b.dataset.ouvir)}/ouvir`, b); }; });
   });
 }

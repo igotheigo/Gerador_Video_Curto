@@ -23,7 +23,7 @@ def test_regras_do_instalador():
 
 
 def test_licencas_das_letras():
-    assert {p.name for p in (RAIZ / "crecrole" / "fontes").glob("*OFL.txt")} == {"Montserrat-OFL.txt", "LondrinaSolid-OFL.txt", "Cabin-OFL.txt"}
+    assert {p.name for p in (RAIZ / "crecrole" / "fontes").glob("*OFL.txt")} == {"Montserrat-OFL.txt"}
 
 
 def test_pagina_so_usa_arquivos_que_existem():

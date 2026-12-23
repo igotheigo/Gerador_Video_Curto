@@ -62,7 +62,7 @@ a página não usa https.
 | [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) 300M CTC | achar o tempo de cada palavra na sua gravação | Apache-2.0 |
 | [IS-Net](https://github.com/xuebinqin/DIS), modelo do [rembg](https://github.com/danielgatis/rembg) | recortar personagens | Apache-2.0 |
 | FFmpeg (do pacote imageio-ffmpeg) e OpenCV | imagem e som | GPL-3.0 e Apache-2.0 |
-| Montserrat, Londrina Solid e Cabin | letras | OFL-1.1 |
+| Montserrat | letra da legenda do vídeo (a página usa a letra do aparelho) | OFL-1.1 |
 
 **Vozes do Edge e monetização:** o acesso é não oficial, e
 [nenhum documento público da Microsoft diz](https://learn.microsoft.com/answers/a/12839267) se o áudio pode ser usado
