@@ -1,0 +1,25 @@
+# Exemplo para rodar a partir desta pasta. Na VM do Igor, o instalador gera um igual a este, com a porta livre que achar.
+services:
+  crecrole:
+    build: .
+    image: crecrole:local
+    container_name: crecrole
+    restart: unless-stopped
+    init: true
+    network_mode: bridge              # a VM nao tem faixas livres para redes novas do Docker
+    ports:
+      - "${CRECROLE_IP:-127.0.0.1}:${CRECROLE_PORTA:-8790}:8000"
+    user: "1000:1000"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 4
+    mem_limit: 4g
+    environment:
+      CRECROLE_CPUS: "4"
+      TZ: America/Fortaleza
+    volumes:
+      - ./dados:/data                 # historias, videos, musicas, sons e modelos (dono: 1000)
+    labels:
+      com.centurylinklabs.watchtower.enable: "false"

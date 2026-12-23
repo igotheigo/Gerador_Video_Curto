@@ -1,0 +1,41 @@
+# Crecrole: notas para quem for mexer
+
+Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele quer **um bloco só** para colar no terminal.
+
+## Mapa
+
+| Arquivo | O que faz |
+|---|---|
+| `crecrole/roteiro.py` | lê o roteiro e casa as cenas antigas com as novas quando o texto muda |
+| `crecrole/banco.py` | histórias em `dados/historias/<id>/historia.json`; limites e valores padrão |
+| `crecrole/midia.py` | recebe arquivos, confere pelo conteúdo, faz miniatura |
+| `crecrole/voz.py` | Edge TTS, Kokoro e gravação; apara e iguala o volume; guarda por conteúdo |
+| `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
+| `crecrole/plano.py` | linha do tempo e pedido de montagem de cada cena |
+| `crecrole/movimento.py`, `legenda.py`, `cena.py` | câmera, tremor, personagem, legenda e os quadros da cena |
+| `crecrole/som.py` | mistura, música que abaixa na fala, volume em -14 LUFS |
+| `crecrole/trabalho.py` | faz um trabalho inteiro num processo à parte |
+| `crecrole/fila.py`, `servidor.py` | fila (um por vez) e rotas |
+| `crecrole/static/` | página, em módulos JS sem etapa de build |
+| `instalacao/` | instalador, cartão do Homer e gerador do bloco |
+
+## Regras
+
+- Nada pesado roda dentro do servidor: vai para a fila, em processo que pode ser cancelado e devolve a memória.
+- Todo arquivo final passa por `gravando()`: nunca fica nada pela metade.
+- Mudou como a cena ou a voz é feita? Troque `MUDANCA` em `plano.py` ou `voz.py`, senão o que está guardado continua igual.
+- Marcação no fim da linha vale para a cena toda; no meio, a partir da palavra. Foi combinado com o Igor.
+- Na página, todo texto de fora passa pelo `html` de `nucleo.js`, que escapa sozinho. Não montar HTML na mão.
+- Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
+- A VM não tem faixas livres para redes novas do Docker: manter `network_mode: bridge`.
+- O repositório é público: nada de roteiros, imagens ou vídeos do Igor aqui.
+- O `onnxruntime` vem com telemetria ligada; `ORT_DISABLE_TELEMETRY=1` (config.py e Dockerfile) desliga. Não tirar.
+- `sherpa-onnx` fica em 1.13.8: a série 2 tirou o fonetizador e o Kokoro deixa de falar português.
+- Visual: literatura de cordel (papel colorido, tinta azul-escura, capa em xilogravura). Um elemento marcante, o resto quieto.
+
+## Publicar uma versão
+
+1. `python -m pytest` e `python tests/e2e.py`.
+2. Aumente `VERSAO` em `crecrole/config.py` (renova o cache da página).
+3. `python instalacao/gerar_bloco.py manifesto`, commit e push.
+4. `python instalacao/gerar_bloco.py bloco HEAD`, commit e push do bloco. Entregue `instalacao/crecrole-bloco.txt`.

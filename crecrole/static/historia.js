@@ -1,0 +1,96 @@
+// Moldura de uma historia: cabecalho, abas, dados e acompanhamento dos trabalhos.
+import { $, $$, api, html, icone, pintar, tentar, confirmar, recado } from './nucleo.js';
+import { telaRoteiro } from './roteiro.js';
+import { telaCenas, telaCena, personagemPronto } from './cenas.js';
+import { telaSom } from './som.js';
+import { painelVideo, andamento } from './video.js';
+
+/** Historia aberta. H.d = dados do servidor; as telas leem daqui e chamam mudar()/receber(). */
+export const H = { d: null, aba: null, cena: null, aoSair: [] };
+let app, relogio;
+
+const ABAS = [['roteiro', 'Roteiro'], ['cenas', 'Cenas'], ['som', 'Voz e som'], ['video', 'Vídeo']];
+
+export async function abrirHistoria(el, id, aba, cena) {
+  app = el;
+  limparTela();
+  if (H.d?.id !== id) {
+    H.d = null;
+    H.d = await api(`historias/${id}`);
+  }
+  if (!ABAS.some(([a]) => a === aba)) aba = 'roteiro';
+  Object.assign(H, { aba, cena: cena || null });
+  desenhar();
+  vigiar();
+}
+
+export function sairDaHistoria() {
+  limparTela();
+  clearTimeout(relogio);
+  H.d = null;
+}
+
+function limparTela() {
+  H.aoSair.splice(0).forEach((f) => f());
+}
+
+function desenhar() {
+  const { d, aba, cena } = H;
+  document.title = `${d.titulo} | Crecrole`;
+  document.body.className = `cor-${d.cor}`;
+  pintar(app, html`<header class="cabeca"><div class="dentro">
+      <div class="linha1"><a class="bt quieto" href="#/" aria-label="Voltar para as histórias">${icone('volta')}</a>
+        <input id="titulo-historia" aria-label="Título da história" value="${d.titulo}" maxlength="80" autocomplete="off" spellcheck="false">
+        <button class="bt quieto" id="apagar" aria-label="Apagar história">${icone('lixo')}</button></div>
+      <nav class="abas" aria-label="Partes da história">${ABAS.map(([a, nome]) => html`<a href="#/h/${d.id}/${a}" ${a === aba ? html`aria-current="page"` : ''}
+        class="${a === 'video' ? 'so-celular' : ''}">${nome}</a>`)}</nav></div></header>
+    <div class="corpo ${cena ? '' : 'dupla'}" data-aba="${aba}"><section id="tela" class="pilha"></section>${cena ? '' : html`<aside id="video" class="painel-video pilha" aria-label="Vídeo"></aside>`}</div>`);
+  const t = $('#titulo-historia');
+  t.onchange = () => tentar(async () => { receber(await api(`historias/${d.id}`, { metodo: 'PATCH', corpo: { titulo: t.value } })); t.value = H.d.titulo; document.title = `${H.d.titulo} | Crecrole`; });
+  t.onkeydown = (e) => { if (e.key === 'Enter') t.blur(); };
+  $('#apagar').onclick = async () => {
+    if (!await confirmar('Apagar esta história?', `“${H.d.titulo}”, as imagens, as gravações e os vídeos dela serão apagados do servidor. Não dá para desfazer.`, 'Apagar história')) return;
+    if (await tentar(() => api(`historias/${d.id}`, { metodo: 'DELETE' }))) { recado('História apagada.'); H.d = null; location.hash = '#/'; }
+  };
+  $('.abas [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const tela = $('#tela');
+  if (cena) telaCena(tela, cena);
+  else if (aba === 'cenas') telaCenas(tela);
+  else if (aba === 'som') telaSom(tela);
+  else if (aba === 'roteiro') telaRoteiro(tela);
+  else tela.hidden = matchMedia('(max-width: 61.99rem)').matches;
+  if (!cena) painelVideo($('#video'));
+  if (aba === 'video' && matchMedia('(min-width: 62rem)').matches) location.replace(`#/h/${d.id}/cenas`);
+}
+
+/** Guarda os dados novos que vieram do servidor e avisa o painel do video. */
+export function receber(d) {
+  if (!d || (H.d && d.id !== H.d.id)) return d;
+  H.d = d;
+  if ($('#video')) painelVideo($('#video'));
+  vigiar();
+  return d;
+}
+export const mudar = (corpo) => api(`historias/${H.d.id}`, { metodo: 'PATCH', corpo }).then(receber);
+export const mudarCena = (cid, corpo) => api(`historias/${H.d.id}/cenas/${cid}`, { metodo: 'PATCH', corpo }).then(receber);
+
+const ativo = (t) => t.estado === 'espera' || t.estado === 'fazendo';
+/** Enquanto houver trabalho, pergunta a cada segundo como ele esta. */
+export function vigiar() {
+  clearTimeout(relogio);
+  if (!H.d?.trabalhos.some(ativo)) return;
+  const id = H.d.id;
+  relogio = setTimeout(async () => {
+    let r;
+    try { r = await api(`historias/${id}/trabalhos`); } catch { if (H.d?.id === id) relogio = setTimeout(vigiar, 3000); return; }
+    if (H.d?.id !== id) return;
+    const antes = H.d.trabalhos.filter(ativo).map((t) => t.id);
+    H.d.trabalhos = r.trabalhos;
+    H.d.saidas = r.saidas;
+    for (const c of H.d.cenas) for (const f of c.personagens) if (!f.recortado && r.recortados.includes(f.arq)) { f.recortado = true; personagemPronto(f.arq); }
+    const acabaram = r.trabalhos.filter((t) => antes.includes(t.id) && !ativo(t));
+    for (const t of acabaram) if (t.estado === 'erro' && t.tipo === 'recorte') recado(t.erro, true);
+    if (acabaram.some((t) => t.tipo !== 'recorte')) { receber(await api(`historias/${id}`)); $$('[data-dur]').forEach((e) => e.dispatchEvent(new Event('atualizar'))); } else andamento($('#video'));
+    vigiar();
+  }, 1000);
+}

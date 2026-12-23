@@ -1,0 +1,139 @@
+"""Mistura do som: narracao, efeitos, som dos clipes e musica que abaixa sozinha durante a fala."""
+import json
+import re
+import subprocess
+
+import numpy as np
+
+from .config import SONS, SONS_BASICOS, TAXA_SOM
+from .ferramentas import Erro, ffmpeg, gravar_wav, ler_som, motivo
+from .roteiro import simples
+
+EXTENSOES = {".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".webm"}
+ALVO_LUFS = -14.0                                # volume que TikTok, YouTube e Instagram usam como referencia
+
+
+def sons():
+    """{nome simples: caminho}. Um som enviado pelo Igor substitui o basico de mesmo nome."""
+    achados = {}
+    for pasta in (SONS_BASICOS, SONS):
+        if pasta.is_dir():
+            for p in sorted(pasta.iterdir()):
+                if p.suffix.lower() in EXTENSOES:
+                    achados[simples(p.stem)] = p
+    return achados
+
+
+def rotulo(nome, caminho):
+    """Como mostrar o nome: com os acentos que o Igor escreveu."""
+    return {"coracao": "coração"}.get(nome, nome) if caminho.parent == SONS_BASICOS else caminho.stem
+
+
+def decibeis(x):
+    return 10 ** (x / 20)
+
+
+def nivelar(x, alvo_db, teto=0.9):
+    """Deixa a parte forte do som em alvo_db (dBFS), sem estourar."""
+    mono = x if x.ndim == 1 else x.mean(1)
+    passo = TAXA_SOM // 20
+    n = max(1, len(mono) // passo)
+    e = np.sqrt((mono[:n * passo].reshape(n, -1) ** 2).mean(1)) if len(mono) >= passo else np.array([np.sqrt((mono ** 2).mean())])
+    forte = np.sqrt((e[e >= np.quantile(e, 0.7)] ** 2).mean())
+    if forte < 1e-5:
+        return x
+    g = min(decibeis(alvo_db) / forte, teto / max(1e-6, np.abs(x).max()))
+    return x * g
+
+
+def repetir_ate(x, n):
+    """Repete a musica com uma emenda de 1 segundo, sem estalo."""
+    emenda = min(TAXA_SOM, len(x) // 4)
+    if len(x) >= n or emenda < 10:
+        return x[:n] if len(x) >= n else np.pad(x, ((0, n - len(x)), (0, 0)))
+    sobe = np.sqrt(np.linspace(0, 1, emenda, dtype=np.float32))[:, None]
+    y = x.copy()
+    while len(y) < n:
+        y[-emenda:] = y[-emenda:] * sobe[::-1] + x[:emenda] * sobe
+        y = np.concatenate([y, x[emenda:]])
+    return y[:n]
+
+
+def abaixar(n, falas, quanto_db, antes=0.18, depois=0.45):
+    """Volume da musica ao longo do tempo: 1 sem fala e quanto_db durante a fala, com rampas suaves."""
+    passo = TAXA_SOM // 100
+    m = n // passo + 2
+    fala = np.zeros(m, np.float32)
+    for a, b in falas:
+        fala[max(0, int((a - antes / 2) * 100)):max(0, int((b + 0.12) * 100) + 1)] = 1
+    env, v = np.empty(m, np.float32), fala[0]
+    sobe, desce = 1 - np.exp(-1 / (antes * 100 / 2.2)), 1 - np.exp(-1 / (depois * 100 / 2.2))
+    for i in range(m):
+        v += (fala[i] - v) * (sobe if fala[i] > v else desce)
+        env[i] = v
+    db = env * quanto_db
+    return decibeis(np.interp(np.arange(n) / passo, np.arange(m), db)).astype(np.float32)
+
+
+def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_musica=0.5):
+    """falas = [(wav, inicio, de, ate)], efeitos = [(caminho, inicio)], clipes = [(caminho, inicio, dur, corte)]."""
+    n = int(round(dur * TAXA_SOM))
+    mix = np.zeros((n, 2), np.float32)
+
+    def somar(x, inicio):
+        i = int(round(inicio * TAXA_SOM))
+        if i < 0:
+            x, i = x[-i:], 0
+        x = x[:max(0, n - i)]
+        if len(x):
+            mix[i:i + len(x)] += x if x.ndim == 2 else x[:, None]
+
+    if musica:
+        m = ler_som(musica, 2, maximo=900)
+        if not len(m):
+            raise Erro("A música escolhida não tem som que eu consiga ler. Escolha outra.")
+        m = repetir_ate(nivelar(m, -31 + 18 * min(1.0, max(0.0, volume_musica))), n)
+        m = m * abaixar(n, [(a, a + ate - de) for _, a, de, ate in falas], -9.0)[:, None]
+        fim = min(n, int(1.6 * TAXA_SOM))
+        m[n - fim:] *= (np.linspace(1, 0, fim, dtype=np.float32) ** 1.4)[:, None]
+        comeco = min(n, int(0.25 * TAXA_SOM))
+        m[:comeco] *= np.linspace(0, 1, comeco, dtype=np.float32)[:, None]
+        mix += m
+    for caminho, inicio, d, corte in clipes:
+        x = ler_som(caminho, 2, maximo=corte + d)[int(corte * TAXA_SOM):]
+        if len(x):
+            x = nivelar(x, -30)
+            b = min(len(x) // 2, TAXA_SOM // 20)
+            x[:b] *= np.linspace(0, 1, b, dtype=np.float32)[:, None]
+            x[-b:] *= np.linspace(1, 0, b, dtype=np.float32)[:, None]
+            somar(x, inicio)
+    for caminho, inicio in efeitos:
+        x = ler_som(caminho, 2, maximo=20)
+        if len(x):
+            somar(nivelar(x, -21), inicio)
+    lidas = {}
+    for wav, inicio, de, ate in falas:
+        if wav not in lidas:
+            lidas = {wav: ler_som(wav)}
+        somar(lidas[wav][int(round(de * TAXA_SOM)):int(round(ate * TAXA_SOM))], inicio)
+    gravar_wav(saida, np.tanh(mix * 0.9) / 0.9 if np.abs(mix).max() > 1 else mix)
+    return acertar_volume(saida)
+
+
+def medir(caminho):
+    r = subprocess.run([ffmpeg(), "-hide_banner", "-nostdin", "-i", str(caminho), "-af",
+                        "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    m = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr.decode("utf-8", "replace"))
+    if r.returncode or not m:
+        raise Erro("Não consegui medir o volume do som: " + motivo(r.stderr))
+    d = json.loads(m[-1])
+    return float(d["input_i"]), float(d["input_tp"])
+
+
+def acertar_volume(caminho):
+    """Devolve o filtro do FFmpeg que leva o som ao volume das redes, com limitador nos picos."""
+    lufs, _ = medir(caminho)
+    if not np.isfinite(lufs) or lufs < -60:
+        return "anull"
+    return f"volume={min(24.0, ALVO_LUFS - lufs):.2f}dB,aresample=192000,alimiter=limit=0.82:attack=4:release=60:level=0,aresample={TAXA_SOM}"

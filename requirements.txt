@@ -1,0 +1,13 @@
+# Versoes fixas: as mesmas usadas nos testes.
+fastapi==0.168.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+onnxruntime==1.32.0
+imageio-ffmpeg==0.8.2
+edge-tts==7.4.2
+# 1.13.8 e a ultima serie com o fonetizador (espeak-ng) embutido, que o portugues do Kokoro precisa.
+sherpa-onnx==1.13.8
+PyYAML==6.0.3

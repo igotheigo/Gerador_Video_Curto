@@ -1,0 +1,65 @@
+# Crecrole
+
+Gerador de vídeos curtos de histórias, em pé (1080×1920), para TikTok, YouTube Shorts, Instagram e Facebook.
+Você escreve o roteiro, envia as imagens ou clipes de cada cena, e ele faz a narração, a legenda com a palavra
+falada em destaque, os efeitos, a música e a montagem. Roda no seu servidor, sem placa de vídeo.
+
+## Usar
+
+1. **Roteiro:** uma linha por cena.
+2. **Cenas:** em cada uma, um clipe, poses em sequência, fundo + personagem recortado ou uma imagem.
+   *Enviar vários arquivos* distribui tudo pelo nome: `08.mp4`, `12 fundo.png`, `12 personagem.png`, `9-1.png`, `9-2.png`.
+3. **Voz e som:** um narrador, uma voz por personagem ou a sua gravação. Música, efeitos e estilo da legenda.
+4. **Vídeo:** prévia rápida (funciona mesmo sem imagens) e vídeo final para baixar.
+
+```text
+A primeira flecha cortou a corda. [tremor] [som: flecha]
+Guarda: Solte a princesa, ladrão! [som: trombeta]
++ Ela nem respirou.
+```
+
+| No roteiro | O que faz |
+|---|---|
+| linha nova | cena nova |
+| `+` no começo | outra fala na mesma cena |
+| `Nome:` | fala de personagem (o nome precisa estar na lista de personagens) |
+| `[tremor]`, `[tremor: leve]`, `[tremor: forte]` | a câmera treme |
+| `[som: flecha]` | toca um efeito |
+| `[pausa: 1]` | silêncio, em segundos |
+| `[pose]` | troca de pose naquela palavra |
+| `# texto` | lembrete, não entra no vídeo |
+
+Tremor e som no **fim** da linha valem desde o começo da cena; no **meio**, a partir daquela palavra.
+
+## Instalar ou atualizar na VM
+
+Cole no terminal o conteúdo de [`instalacao/crecrole-bloco.txt`](instalacao/crecrole-bloco.txt). Ele baixa a versão
+certa daqui, confere os arquivos, monta o container (até 4 vCPUs e 4 GB), testa e mostra como desfazer. O programa fica
+em `/opt/crecrole/app` e as histórias em `/opt/crecrole/dados`; atualizar não mexe nas histórias.
+
+Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d --build` e abra `http://127.0.0.1:8790`.
+**Não há senha:** publique só numa rede sua, como o Tailscale.
+
+## O que ele usa
+
+| Peça | Para quê | Licença |
+|---|---|---|
+| [edge-tts](https://github.com/rany2/edge-tts) | vozes do Microsoft Edge (precisa de internet; acesso não oficial ao serviço) | LGPL-3.0 |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | vozes sem internet: Dora, Alex e Santa | Apache-2.0 |
+| [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) 300M CTC | achar o tempo de cada palavra na sua gravação | Apache-2.0 |
+| [IS-Net](https://github.com/xuebinqin/DIS), modelo do [rembg](https://github.com/danielgatis/rembg) | recortar personagens | Apache-2.0 |
+| FFmpeg (do pacote imageio-ffmpeg) e OpenCV | imagem e som | GPL-3.0 e Apache-2.0 |
+| Montserrat, Londrina Solid e Cabin | letras | OFL-1.1 |
+
+Os três modelos são baixados só quando alguém usa o recurso (126, 279 e 170 MB) e ficam em `dados/modelos`.
+Os efeitos sonoros básicos são sintetizados por [`extras/gerar_sons.py`](extras/gerar_sons.py).
+
+## Mexer no código
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx playwright
+.venv/bin/python -m pytest                 # ~1 min; na primeira vez baixa os modelos
+.venv/bin/python tests/e2e.py /tmp/fotos   # percorre a página num Chromium do tamanho de um celular
+```
+
+Regras, mapa dos arquivos e como publicar uma versão: [`CLAUDE.md`](CLAUDE.md).
