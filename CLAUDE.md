@@ -35,8 +35,10 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - **Nada pode sair duas vezes.** Criar postagem nunca é repetido sozinho: sem resposta clara, o estado vira `incerto` e o programa procura no Buffer antes de tentar de novo.
 - O vídeo agendado é uma cópia em `envios/`: mudar a história depois não muda o que vai ao ar.
 - A chave do Buffer fica em `dados/contas/redes.json` (0600), nunca volta para a tela e só vai para `api.buffer.com` e `uploads.buffer.com`.
-- `tests/buffer_falso.py` valida os pedidos contra um esquema escrito a partir da documentação de 23/12/2026. Nunca foi testado com uma conta de verdade: se o Buffer mudar, acerte o esquema junto.
+- `tests/buffer_falso.py` valida os pedidos contra um esquema escrito a partir da documentação de 23/12/2026 (YouTube e `needsApproval`: 28/12/2026). Nunca foi testado com uma conta de verdade: se o Buffer mudar, acerte o esquema junto.
 - Kwai é na mão, sem hashtag. No Facebook, o Buffer não tem o rótulo de IA.
+- O Igor usa TikTok, Instagram e YouTube, que ocupam as três vagas do Buffer grátis, e deixou o Facebook de lado (28/12/2026). O Facebook continua no código e só aparece na tela com uma Página ligada.
+- YouTube: título e categoria são obrigatórios no Buffer, só vai como Short de até 3 minutos, sem `<` nem `>`, marcado como "não é para crianças" e sem o rótulo de IA, porque as imagens são desenho. O título nasce vazio de propósito: o nome da história pode entregar o final.
 - Voz clonada, quando existir, é de quem enviou: não pode aparecer na lista dos outros.
 - Só existe um administrador. O código do primeiro acesso prova que a pessoa tem o terminal: não criar o administrador sem ele.
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.

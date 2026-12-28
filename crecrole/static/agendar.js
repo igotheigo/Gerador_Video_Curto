@@ -50,7 +50,7 @@ function vigiar(el) {
 function desenhar(el) {
   const { d } = H, lista = guardado[d.id], pronto = d.saidas.final?.atual;
   pintar(el, html`<h2>Postar</h2>${lista ? '' : html`<p class="leve">Abrindo…</p>`}
-    ${lista?.map((e) => html`<article class="folha rente" data-envio="${e.id}"><div class="linha pontas envio-topo"><div><h3>${dia(e.quando)}</h3><p class="leve mini recorte">${e.texto || e.sem_hashtag}</p></div>
+    ${lista?.map((e) => html`<article class="folha rente" data-envio="${e.id}"><div class="linha pontas envio-topo"><div><h3>${dia(e.quando)}</h3>${e.titulo ? html`<p class="mini recorte">${e.titulo}</p>` : ''}<p class="leve mini recorte">${e.texto || e.sem_hashtag}</p></div>
         <button class="bt quieto redondo" data-mais aria-label="Mais opções da postagem de ${dia(e.quando)}" aria-haspopup="menu" aria-expanded="false">${icone('opcoes')}</button></div>
       <ul class="lista">${e.redes.map((r) => html`<li><span><b class="rede">${r.nome}</b> <span class="mini ${r.estado === 'erro' || r.estado === 'incerto' ? 'falta' : r.estado === 'postado' ? 'medida bom' : 'leve'}">${r.rede === 'kwai' && r.estado === 'postado' ? 'Postado' : DIZ[r.estado]}${r.quando ? `, ${dia(r.quando)}` : ''}</span>
           ${r.erro ? html`<span class="mini leve bloco">${r.erro}</span>` : ''}</span>
@@ -99,28 +99,31 @@ const partir = (t) => [...new Set(t.split(/[\s,;]+/).map((x) => x.replace(/^[#.]
 async function janela(el) {
   const { d } = H, r = await api('redes'), amanha = new Date(Date.now() + 86400000);
   amanha.setHours(18, 0, 0, 0);
-  const g = rascunhos[d.id] ||= { texto: '', hashtags: r.hashtags, quando: paraCampo(amanha), ia: true, fora: [] };
+  const g = rascunhos[d.id] ||= { titulo: '', texto: '', hashtags: r.hashtags, quando: paraCampo(amanha), ia: true, fora: [] };
   const redes = [...r.redes.map((x) => { const c = x.canais.find((y) => y.id === x.canal); return { rede: x.rede, nome: x.nome, conta: c?.nome, falta: !r.ligado ? 'Buffer desligado' : !c ? 'Não ligado no Buffer' : c.problema }; }), { rede: 'kwai', nome: 'Kwai', conta: 'Você posta na hora' }];
   const ok = await caixa(html`<h2>Agendar postagem</h2><form class="pilha" id="f-agendar">
       <label class="campo"><span>Quando</span><input type="datetime-local" name="quando" value="${g.quando}" required></label>
       <label class="campo"><span>Texto</span><textarea name="texto" rows="3" maxlength="2200" placeholder="O que você faria no lugar dela?">${g.texto}</textarea></label>
       <label class="campo"><span>Hashtags: <data id="quantas"></data></span><input type="text" name="hashtags" value="${g.hashtags}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="fantasia sertao"></label>
       <fieldset><legend class="so-leitor">Redes</legend><ul class="lista">${redes.map((x) => html`<li><label class="marca"><input type="checkbox" name="redes" value="${x.rede}" ${x.falta ? cru('disabled') : g.fora.includes(x.rede) ? '' : cru('checked')}><span>${x.nome}<span class="mini bloco ${x.falta ? 'falta' : 'leve'}">${x.falta || x.conta}</span></span></label></li>`)}</ul></fieldset>
-      <label class="marca"><input type="checkbox" name="ia" ${g.ia ? cru('checked') : ''}><span>Avisar que usa IA<span class="mini leve bloco">No TikTok e no Instagram. No Facebook, ligue na postagem depois.</span></span></label>
+      <label class="campo" id="do-youtube" hidden><span>Título no YouTube: <data id="letras"></data></span><input type="text" name="titulo" value="${g.titulo}" maxlength="100" autocomplete="off" autocapitalize="sentences" placeholder="Ninguém quis abrir a porta"></label>
+      <label class="marca"><input type="checkbox" name="ia" ${g.ia ? cru('checked') : ''}><span>Avisar que usa IA<span class="mini leve bloco">No TikTok e no Instagram. No YouTube, desenho não precisa.${redes.some((x) => x.rede === 'facebook') ? ' No Facebook, ligue na postagem depois.' : ''}</span></span></label>
       ${redes.some((x) => x.falta) && eu.admin ? html`<p class="mini"><a href="#/redes" data-valor="redes">Ligar as contas em Redes sociais</a></p>` : ''}
       <p class="nota erro" role="alert" hidden></p>
       <div class="fim"><button type="button" class="bt" data-valor="">Voltar</button><button class="bt forte" id="vai">Agendar</button></div></form>`, (j, fechar) => {
     const f = $('#f-agendar', j), nota = $('.nota.erro', j), b = $('#vai', j);
-    const ler = () => { const x = new FormData(f); return { quando: x.get('quando'), texto: x.get('texto').trim(), hashtags: x.get('hashtags'), ia: f.elements.ia.checked, redes: x.getAll('redes') }; };
+    const ler = () => { const x = new FormData(f); return { quando: x.get('quando'), titulo: x.get('titulo').trim(), texto: x.get('texto').trim(), hashtags: x.get('hashtags'), ia: f.elements.ia.checked, redes: x.getAll('redes') }; };
     const olhar = () => {                                    // confere enquanto a pessoa escreve
-      const v = ler(), n = partir(v.hashtags).length + contar(v.texto), cedo = new Date(v.quando) < Date.now() + 600000, so = v.redes.every((x) => x === 'kwai');
+      const v = ler(), n = partir(v.hashtags).length + contar(v.texto), cedo = new Date(v.quando) < Date.now() + 600000, so = v.redes.every((x) => x === 'kwai'), yt = v.redes.includes('youtube');
       Object.assign(g, v, { fora: redes.filter((x) => !x.falta && !v.redes.includes(x.rede)).map((x) => x.rede) });
+      $('#do-youtube', j).hidden = !yt;
+      $('#letras', j).textContent = `${v.titulo.length} de 100`;
       $('#quantas', j).textContent = `${n} de 5`;
       $('#quantas', j).classList.toggle('falta', n > 5);
-      nota.textContent = n > 5 && !so ? 'Use até 5 hashtags, contando as do texto.' : v.quando && cedo && !so ? 'Marque para daqui a pelo menos 10 minutos: o vídeo precisa de tempo para subir.' : '';
+      nota.textContent = n > 5 && !so ? 'Use até 5 hashtags, contando as do texto.' : v.quando && cedo && !so ? 'Marque para daqui a pelo menos 10 minutos: o vídeo precisa de tempo para subir.' : yt && /[<>]/.test(v.titulo + v.texto) ? 'O YouTube não aceita os sinais < e >. Tire do título e do texto.' : '';
       nota.hidden = !nota.textContent;
-      b.disabled = !v.redes.length || !v.quando || !!nota.textContent;
-      b.textContent = v.redes.length ? `Agendar em ${plural(v.redes.length, 'rede', 'redes')}` : 'Escolha uma rede';
+      b.disabled = !v.redes.length || !v.quando || yt && !v.titulo || !!nota.textContent;
+      b.textContent = yt && !v.titulo ? 'Falta o título do YouTube' : v.redes.length ? `Agendar em ${plural(v.redes.length, 'rede', 'redes')}` : 'Escolha uma rede';
     };
     f.oninput = olhar;
     olhar();

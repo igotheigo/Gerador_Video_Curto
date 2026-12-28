@@ -20,7 +20,7 @@ from .ferramentas import Erro
 
 API = os.environ.get("CRECROLE_BUFFER_API", "https://api.buffer.com")
 ENVIO = os.environ.get("CRECROLE_BUFFER_ENVIO", "https://uploads.buffer.com/uploads")
-REDES = {"tiktok": "TikTok", "instagram": "Instagram", "facebook": "Facebook"}
+REDES = {"tiktok": "TikTok", "instagram": "Instagram", "youtube": "YouTube", "facebook": "Facebook"}
 MAX_MB = 100                                     # o que cabe num envio so
 PERMISSOES = "account:read, posts:read, posts:write, assets:read e assets:write"
 
@@ -169,25 +169,27 @@ def subir(chave, org, arquivo, nome, aviso=None):
 
 # ---------------------------------------------------------------- postagens
 
-def _detalhes(rede, ia):
-    """O rotulo de IA existe para TikTok e Instagram. Para o Facebook, o Buffer nao tem esse campo."""
+def _detalhes(rede, ia, titulo):
+    """O rotulo de IA vai para TikTok e Instagram. Para o Facebook, o Buffer nao tem esse campo. No YouTube, desenho nao precisa de aviso.
+    No YouTube, o Buffer exige titulo e categoria (1 = Filmes e animacao); "short" so vale para video em pe de ate 3 minutos."""
     return {"tiktok": {"tiktok": {"isAiGenerated": ia}},
             "instagram": {"instagram": {"type": "reel", "shouldShareToFeed": True, "isAiGenerated": ia}},
+            "youtube": {"youtube": {"type": "short", "title": titulo, "categoryId": "1", "madeForKids": False, "isAiGenerated": False}},
             "facebook": {"facebook": {"type": "reel"}}}[rede]
 
 
-def criar(chave, rede, canal, texto, video, quando, ia):
+def criar(chave, rede, canal, texto, video, quando, ia, titulo=None):
     """Cria a postagem com data e devolve o numero dela."""
     d = _graphql(chave, """mutation($p: CreatePostInput!) { createPost(input: $p) { __typename
         ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message } } }""",
                  {"p": {"channelId": canal, "text": texto, "schedulingType": "automatic", "mode": "customScheduled", "dueAt": _hora(quando),
-                        "assets": [{"video": {"id": video}}], "metadata": _detalhes(rede, ia)}})
+                        "needsApproval": False, "assets": [{"video": {"id": video}}], "metadata": _detalhes(rede, ia, titulo)}})
     r = (d or {}).get("createPost") or {}
     if (r.get("post") or {}).get("id"):
         return r["post"]["id"]
     diz = str(r.get("message") or "").strip()[:300]
     if r.get("__typename") == "LimitReachedError":
-        raise Erro(f"O Buffer chegou ao limite desta conta. No plano grátis, cabem 10 postagens na fila de cada rede. ({diz})")
+        raise Erro(f"O Buffer chegou ao limite desta conta. No plano grátis, cabem 10 postagens na fila de cada rede{', e o YouTube aceita 2 por dia' if rede == 'youtube' else ''}. ({diz})")
     if not r:
         raise SemResposta("O Buffer respondeu sem dizer se criou a postagem.")
     raise Erro(f"O Buffer recusou: {diz or r.get('__typename')}")

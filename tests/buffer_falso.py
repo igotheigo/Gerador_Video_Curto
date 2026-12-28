@@ -1,4 +1,4 @@
-"""Um Buffer de mentira. O esquema foi escrito a partir de https://developers.buffer.com (lido em 23/12/2026):
+"""Um Buffer de mentira. O esquema foi escrito a partir de https://developers.buffer.com (lido em 23/12/2026; YouTube e needsApproval em 28/12/2026):
 os pedidos do Crecrole passam por um validador GraphQL de verdade, entao campo com nome errado ou faltando da erro aqui tambem."""
 import base64
 import json
@@ -37,9 +37,11 @@ input AssetInput { video: VideoAssetInput }
 input TikTokPostMetadataInput { isAiGenerated: Boolean isBrandedContent: Boolean isBrandOrganic: Boolean title: String }
 input InstagramPostMetadataInput { type: PostType! shouldShareToFeed: Boolean! isAiGenerated: Boolean firstComment: String }
 input FacebookPostMetadataInput { type: PostTypeFacebook! firstComment: String }
-input PostInputMetaData { tiktok: TikTokPostMetadataInput instagram: InstagramPostMetadataInput facebook: FacebookPostMetadataInput }
+enum YoutubePrivacy { public private unlisted } enum YoutubeLicense { youtube creativeCommon }
+input YoutubePostMetadataInput { categoryId: String embeddable: Boolean isAiGenerated: Boolean license: YoutubeLicense madeForKids: Boolean notifySubscribers: Boolean privacy: YoutubePrivacy title: String type: PostType }
+input PostInputMetaData { tiktok: TikTokPostMetadataInput instagram: InstagramPostMetadataInput facebook: FacebookPostMetadataInput youtube: YoutubePostMetadataInput }
 input CreatePostInput { aiAssisted: Boolean assets: [AssetInput!]! channelId: ChannelId! draftId: DraftId dueAt: DateTime ideaId: IdeaId metadata: PostInputMetaData mode: ShareMode!
-  needsApproval: Boolean! = false saveToDraft: Boolean schedulingType: SchedulingType! source: String tagIds: [TagId!] text: String }
+  needsApproval: Boolean! saveToDraft: Boolean schedulingType: SchedulingType! source: String tagIds: [TagId!] text: String }
 interface MutationError { message: String! }
 type InvalidInputError implements MutationError { message: String! } type LimitReachedError implements MutationError { message: String! } type VoidMutationError implements MutationError { message: String! }
 type PostActionSuccess { post: Post } type DeletePostSuccess { id: PostId! }
@@ -54,7 +56,8 @@ CHAVE = "chave-de-mentira-0123456789"
 class BufferFalso:
     def __init__(self):
         self.canais = [dict(id="c-tt", name="igor.historias", displayName="Igor Histórias", service="tiktok", type="account"), dict(id="c-ig", name="igor_ig", displayName=None, service="instagram", type="business"),
-                       dict(id="c-fb", name="Contos do Sertão", displayName="Contos do Sertão", service="facebook", type="page"), dict(id="c-x", name="igorx", displayName=None, service="twitter", type="profile")]
+                       dict(id="c-fb", name="Contos do Sertão", displayName="Contos do Sertão", service="facebook", type="page"), dict(id="c-x", name="igorx", displayName=None, service="twitter", type="profile"),
+                       dict(id="c-yt", name="Contos do Igor", displayName="Contos do Igor", service="youtube", type="channel")]
         for c in self.canais:
             c.update(isDisconnected=False, isLocked=False, isQueuePaused=False, avatar="")
         self.zerar()
@@ -152,7 +155,10 @@ class BufferFalso:
         quando = datetime.fromisoformat(input["dueAt"].replace("Z", "+00:00"))
         if self.modo == "fila cheia" and c["service"] == "instagram":
             return {"__typename": "LimitReachedError", "message": "You've reached the limit of 10 scheduled posts."}
-        if not input.get("text") or set(input["metadata"]) != {c["service"]} or input["assets"][0]["video"]["id"] not in self.assets or quando < datetime.now(timezone.utc) or input["mode"] != "customScheduled":
+        yt = input["metadata"].get("youtube") or {}
+        if c["service"] == "youtube" and not (yt.get("title") and yt.get("categoryId") and len(yt["title"]) <= 100):
+            return {"__typename": "InvalidInputError", "message": "YouTube posts require a title. YouTube posts require a category."}
+        if input["needsApproval"] or not input.get("text") or set(input["metadata"]) != {c["service"]} or input["assets"][0]["video"]["id"] not in self.assets or quando < datetime.now(timezone.utc) or input["mode"] != "customScheduled":
             return {"__typename": "InvalidInputError", "message": "Invalid post"}
         i = f"post{len(self.posts) + 1}"
         self.posts[i] = {"id": i, "status": "scheduled", "text": input["text"], "dueAt": input["dueAt"], "createdAt": input["dueAt"], "channelId": c["id"], "metadata": input["metadata"], "externalLink": None, "error": None, "sentAt": None}

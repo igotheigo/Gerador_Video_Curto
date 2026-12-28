@@ -1,6 +1,6 @@
 """Modelos que so sao baixados quando alguem precisa deles (ficam em /data/modelos).
 
-Todos vem de "releases" do GitHub, com o resumo sha256 conferido antes de usar.
+Todos vem de "releases" do GitHub, com o resumo sha256 conferido antes de usar. Por isso pode vir de uma copia: o arquivo e sempre o mesmo.
 """
 import hashlib
 import shutil
@@ -15,7 +15,10 @@ SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 CATALOGO = {
     "voz": {
         "nome": "vozes do servidor (Kokoro)", "mb": 126,
-        "url": SHERPA + "tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
+        # O sherpa-onnx trocou o arquivo dele em 26/12/2026. As copias guardam o original, que e o testado aqui.
+        "url": ("https://github.com/wildflowerwildflower/kokoro-voice-mirror/releases/download/kokoro-int8-multi-lang-v1_0/kokoro-int8-multi-lang-v1_0.tar.bz2",
+                "https://github.com/maxandroid24/TTS-models/releases/download/v1.0.0/kokoro-int8-multi-lang-v1_0.tar.bz2",
+                SHERPA + "tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"),
         "sha256": "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653",
         "manter": ("model.int8.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/", "LICENSE"),
     },
@@ -68,9 +71,20 @@ def pasta(qual):
 
 
 def _baixar(item, arquivo):
+    """Tenta cada endereco, na ordem. So serve o arquivo com o resumo certo."""
+    urls = (item["url"],) if isinstance(item["url"], str) else item["url"]
+    for i, url in enumerate(urls, 1):
+        try:
+            return _baixar_de(url, item, arquivo)
+        except Erro:
+            if i == len(urls):
+                raise
+
+
+def _baixar_de(url, item, arquivo):
     resumo, lido = hashlib.sha256(), 0
     try:
-        with urllib.request.urlopen(item["url"], timeout=60) as r, open(arquivo, "wb") as f:
+        with urllib.request.urlopen(url, timeout=60) as r, open(arquivo, "wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
             ultimo = -1
             while bloco := r.read(1 << 20):

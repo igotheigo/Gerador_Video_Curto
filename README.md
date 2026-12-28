@@ -42,8 +42,9 @@ Em outra máquina: `mkdir dados && sudo chown 1000 dados && docker compose up -d
 ## Postar nas redes
 
 Com o vídeo final pronto, a aba **Vídeo** ganha **Agendar postagem**. O Crecrole envia o arquivo ao
-[Buffer](https://buffer.com), que publica no TikTok, no Instagram (conta profissional) e no Facebook (Página) na hora
-marcada, mesmo com o servidor desligado. No Kwai é na mão: o Crecrole deixa o vídeo e o texto sem hashtag prontos.
+[Buffer](https://buffer.com), que publica no TikTok, no Instagram (conta profissional), no YouTube (Shorts de até 3 minutos) e no Facebook (Página)
+na hora marcada, mesmo com o servidor desligado. O plano grátis do Buffer aceita três contas. No Kwai é na mão: o Crecrole
+deixa o vídeo e o texto sem hashtag prontos.
 
 Para ligar: **Conta, Redes sociais**. É preciso uma chave de API do Buffer com `account:read`, `posts:read`,
 `posts:write`, `assets:read` e `assets:write`. Ela fica só em `dados/contas`.

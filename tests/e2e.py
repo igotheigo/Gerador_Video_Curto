@@ -343,14 +343,28 @@ def principal():
             expect(g.locator("#caixa .nota.erro")).to_contain_text("até 5 hashtags")
             g.get_by_label("Hashtags").fill("fantasia #sertão")
             g.locator("[name=redes][value=facebook]").uncheck()
+            expect(g.locator("#vai")).to_have_text("Falta o título do YouTube")
+            expect(g.locator("#vai")).to_be_disabled()
+            titulo = g.get_by_label("Título no YouTube")
+            titulo.fill("Quem <abriu>?")
+            expect(g.locator("#caixa .nota.erro")).to_contain_text("não aceita os sinais")
+            g.locator("[name=redes][value=youtube]").uncheck()
+            expect(titulo).to_be_hidden()
             expect(g.locator("#vai")).to_have_text("Agendar em 3 redes")
+            g.locator("[name=redes][value=youtube]").check()
+            titulo.fill("Ninguém quis abrir a porta")
+            expect(g.locator("#vai")).to_have_text("Agendar em 4 redes")
             foto("agendar")
+            titulo.scroll_into_view_if_needed()
+            foto("agendar-titulo")
             g.evaluate("window.antes = new Date(document.querySelector('[name=quando]').value).toISOString()")
             g.locator("#vai").tap()
             e = g.locator("[data-envio]")
             expect(e).to_contain_text("TikTok Agendado", timeout=20000)
             expect(e).to_contain_text("Instagram Agendado")
-            assert sorted(p["channelId"] for p in BUFFER.posts.values()) == ["c-ig", "c-tt"]
+            expect(e).to_contain_text("YouTube Agendado")
+            assert sorted(p["channelId"] for p in BUFFER.posts.values()) == ["c-ig", "c-tt", "c-yt"]
+            assert [p["metadata"]["youtube"]["title"] for p in BUFFER.posts.values() if p["channelId"] == "c-yt"] == ["Ninguém quis abrir a porta"]
             assert {p["dueAt"] for p in BUFFER.posts.values()} == {g.evaluate("window.antes")}      # a hora do celular chega certa
             assert {p["text"] for p in BUFFER.posts.values()} == {"Você teria descido? #medo\n\n#fantasia #sertão"}
             foto("agendado")

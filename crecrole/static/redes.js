@@ -21,8 +21,8 @@ function desenhar(r) {
         <li><span>Kwai<span class="mini leve bloco">Na mão. O Crecrole deixa o vídeo e o texto prontos.</span></span></li></ul>
       <p class="leve mini">As contas são ligadas no site do Buffer. Mudou alguma coisa lá? Toque em Atualizar.</p>
       <div class="linha"><button class="bt papel" id="atualizar">Atualizar</button><button class="bt quieto perigo" id="desligar">Desligar o Buffer</button></div></section>`
-    : html`<section class="pilha"><p class="leve">O Buffer publica no TikTok, no Instagram e no Facebook na hora marcada, mesmo com o seu servidor desligado. O plano grátis aceita três contas.</p>
-      <ol class="passos folha"><li>Crie uma conta em <a href="https://buffer.com" target="_blank" rel="noopener noreferrer">buffer.com</a> e ligue o TikTok, o Instagram profissional e a Página do Facebook. <b>Não passe o TikTok para conta comercial.</b></li>
+    : html`<section class="pilha"><p class="leve">O Buffer publica no TikTok, no Instagram e no YouTube na hora marcada, mesmo com o seu servidor desligado. O plano grátis aceita três contas.</p>
+      <ol class="passos folha"><li>Crie uma conta em <a href="https://buffer.com" target="_blank" rel="noopener noreferrer">buffer.com</a> e ligue o TikTok, o Instagram profissional e o canal do YouTube. Uma Página do Facebook também serve. <b>Não passe o TikTok para conta comercial.</b></li>
         <li>No Buffer, abra <a href="https://publish.buffer.com/settings/api" target="_blank" rel="noopener noreferrer">Settings, API</a> e crie uma chave. Marque as permissões <code>account:read</code> <code>posts:read</code> <code>posts:write</code> <code>assets:read</code> <code>assets:write</code>.</li>
         <li>Copie a chave e cole aqui embaixo.</li></ol>
       <form class="folha pilha junta" id="f-chave">${campoSenha('chave', 'Chave do Buffer')}<p class="leve mini">Ela fica só no seu servidor e não aparece de novo. Nunca mande essa chave por conversa.</p><div><button class="bt forte">Ligar o Buffer</button></div></form></section>`}

@@ -18,7 +18,9 @@ from .ferramentas import Erro, NaoAchei, avisar, gravar_json, ler_json
 ATIVOS = ("espera", "enviando", "agendado", "incerto")
 FOLGA = 600                                      # o video precisa de tempo para subir
 MAX_HASHTAGS = 5                                 # limite do TikTok pelo Buffer
-LIMITES = {"tiktok": 2200, "instagram": 2200, "facebook": 5000}
+LIMITES = {"tiktok": 2200, "instagram": 2200, "youtube": 5000, "facebook": 5000}
+MAX_TITULO = 100                                 # YouTube
+MAX_SHORT = 180                                  # segundos: acima disso o Buffer so manda lembrete
 RE_HASHTAG = re.compile(r"(?<![\w#&])#(\w+)")
 
 
@@ -73,11 +75,18 @@ def desligar():
 
 
 def redes():
-    """O que a tela recebe. A chave nunca sai daqui."""
+    """O que a tela recebe. A chave nunca sai daqui. O Facebook so aparece se houver uma Pagina ligada."""
     c = _conf()
+    if c.get("chave") and set(buffer.REDES) - set(c.get("escolha") or {}):     # ligado numa versao que conhecia menos redes: pergunta de novo
+        try:
+            atualizar()
+            c = _conf()
+        except Erro:
+            pass
     return {"ligado": bool(c.get("chave")), "visto": c.get("visto"), "redes": [
         {"rede": r, "nome": nome, "canal": (c.get("escolha") or {}).get(r),
-         "canais": [{k: x[k] for k in ("id", "nome", "problema")} for x in c.get("canais", []) if x["rede"] == r]} for r, nome in buffer.REDES.items()]}
+         "canais": [{k: x[k] for k in ("id", "nome", "problema")} for x in c.get("canais", []) if x["rede"] == r]} for r, nome in buffer.REDES.items()
+        if r != "facebook" or any(x["rede"] == r for x in c.get("canais", []))]}
 
 
 def _canal(rede):
@@ -133,7 +142,7 @@ def listar(hid):
 
 
 def _vista(hid, e):
-    return {**{k: e[k] for k in ("id", "quando", "ia")}, "texto": completo(e), "sem_hashtag": sem_hashtag(e["texto"]), "video": _video(hid, e["id"]).exists(),
+    return {**{k: e[k] for k in ("id", "quando", "ia")}, "titulo": e.get("titulo"), "texto": completo(e), "sem_hashtag": sem_hashtag(e["texto"]), "video": _video(hid, e["id"]).exists(),
             "redes": [{"rede": r, "nome": buffer.REDES.get(r, "Kwai"), **{k: x.get(k) for k in ("estado", "conta", "link", "erro", "quando")}} for r, x in e["redes"].items()]}
 
 
@@ -185,8 +194,9 @@ def agendar(h, d, quem):
     if pronto["rev"] != h["rev"]:
         raise Erro("Você mudou a história depois do último vídeo final. Gere de novo antes de agendar.")
     texto = re.sub(r"\n{3,}", "\n\n", str(d.get("texto") or "").replace("\r", "")).strip()
+    titulo = " ".join(str(d.get("titulo") or "").split()) if "youtube" in escolhidas else None
     e = {"id": secrets.token_hex(5), "quando": int(banco._num(d.get("quando"))), "texto": texto, "hashtags": _hashtags(d.get("hashtags")), "ia": bool(d.get("ia", True)),
-         "por": quem["id"], "criado": int(time.time()), "rev": h["rev"], "asset": None, "redes": {}}
+         "titulo": titulo, "por": quem["id"], "criado": int(time.time()), "rev": h["rev"], "asset": None, "redes": {}}
     pelo_buffer = [r for r in escolhidas if r in buffer.REDES]
     if e["quando"] < time.time() + (FOLGA if pelo_buffer else 0):
         raise Erro("Marque para daqui a pelo menos 10 minutos: o vídeo precisa de tempo para subir." if pelo_buffer else "Essa hora já passou.")
@@ -200,6 +210,8 @@ def agendar(h, d, quem):
         raise Erro(f"O vídeo tem mais de {buffer.MAX_MB} MB, o limite de envio do Buffer.")
     if pelo_buffer:
         _chave()
+    if "youtube" in escolhidas:
+        _serve_no_youtube(titulo, completo(e), pronto["dur"])
     for r in pelo_buffer:
         if len(completo(e)) > LIMITES[r]:
             raise Erro(f"O texto passou de {LIMITES[r]} letras, o limite do {buffer.REDES[r]}.")
@@ -221,6 +233,19 @@ def agendar(h, d, quem):
         for velho in sorted((x for x in lista if not _precisa_do_video(x)), key=lambda x: x["criado"])[:-20]:
             lista.remove(velho)
     return e["id"], bool(pelo_buffer)
+
+
+def _serve_no_youtube(titulo, texto, dur):
+    if not titulo:
+        raise Erro("Escreva o título do YouTube.")
+    if len(titulo) > MAX_TITULO:
+        raise Erro(f"O título do YouTube passou de {MAX_TITULO} letras.")
+    if re.search("[<>]", titulo + texto):
+        raise Erro("O YouTube não aceita os sinais < e >. Tire do título e do texto.")
+    if len(texto.encode()) > LIMITES["youtube"]:             # o limite deles e em bytes: letra com acento conta duas vezes
+        raise Erro("O texto ficou comprido demais para o YouTube.")
+    if dur > MAX_SHORT:
+        raise Erro("Para o YouTube, o vídeo precisa ter até 3 minutos.")
 
 
 def _precisa_do_video(e):
@@ -255,7 +280,7 @@ def enviar(hid, eid):
                 avisar(etapa=f"Agendando no {buffer.REDES[r]}")
                 por(r, estado="enviando", erro=None)
                 try:
-                    por(r, estado="agendado", post=buffer.criar(chave, r, e["redes"][r]["canal"], completo(e), feito["id"], e["quando"], e["ia"]))
+                    por(r, estado="agendado", post=buffer.criar(chave, r, e["redes"][r]["canal"], completo(e), feito["id"], e["quando"], e["ia"], e.get("titulo")))
                 except buffer.SemResposta as x:
                     por(r, estado="incerto", erro=str(x))
                 except Erro as x:

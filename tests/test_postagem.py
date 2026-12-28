@@ -91,6 +91,64 @@ def test_agendar_nas_tres_redes_e_no_kwai(c):
     assert estados(c.patch(f"/api/historias/{h['id']}/envios/{e['id']}", json={"kwai": False}).json()[0])["kwai"] == "mao"
 
 
+def test_youtube(c):
+    h = pronta(c)
+    e = marcar(c, h, ("youtube", "tiktok"), titulo="  Ninguém  abriu a porta ")[0]
+    assert [x["rede"] for x in e["redes"]] == ["tiktok", "youtube"] and e["titulo"] == "Ninguém abriu a porta"
+    assert estados(esperar(c, h)) == {"tiktok": "agendado", "youtube": "agendado"} and len(BUFFER.assets) == 1
+    p = next(p for p in BUFFER.posts.values() if p["channelId"] == "c-yt")
+    assert p["metadata"] == {"youtube": {"type": "short", "title": "Ninguém abriu a porta", "categoryId": "1", "madeForKids": False, "isAiGenerated": False}}
+    assert p["text"] == "Ele trouxe três potes.\n\n#fantasia #sertão"
+    c.request("DELETE", f"/api/historias/{h['id']}/envios/{e['id']}")
+    assert BUFFER.posts == {}
+    assert marcar(c, pronta(c), ("tiktok",), titulo="Sobrou")[0]["titulo"] is None            # sem YouTube, o titulo nao fica guardado
+
+
+def test_youtube_resposta_perdida_e_de_novo_leva_o_titulo(c):
+    h = pronta(c)
+    BUFFER.modo = "erro 502"
+    e = marcar(c, h, ("youtube",), titulo="A porta")[0]
+    assert estados(esperar(c, h)) == {"youtube": "incerto"} and BUFFER.posts == {}
+    BUFFER.modo = "normal"
+    c.post(f"/api/historias/{h['id']}/envios/{e['id']}/denovo")
+    assert estados(esperar(c, h)) == {"youtube": "agendado"} and [p["metadata"]["youtube"]["title"] for p in BUFFER.posts.values()] == ["A porta"]
+
+
+def test_youtube_recusa_antes_de_enviar(c):
+    h = pronta(c)
+    for diz, mais in (("Escreva o título", {}), ("Escreva o título", {"titulo": "   "}), ("passou de 100", {"titulo": "x" * 101}), ("< e >", {"titulo": "a < b"}), ("< e >", {"titulo": "a", "texto": "b > c"}),
+                      ("comprido demais", {"titulo": "a", "texto": "ã" * 2500})):
+        assert diz in marcar(c, h, ("youtube",), espera=400, **mais)["erro"], diz
+    f = DADOS / "historias" / h["id"] / "saida" / "final.json"
+    f.write_text(json.dumps({**json.loads(f.read_text()), "dur": 180.4}))
+    assert "até 3 minutos" in marcar(c, h, ("youtube",), espera=400, titulo="a")["erro"]
+    assert marcar(c, h, ("tiktok",))[0]["redes"][0]["rede"] == "tiktok"                       # nas outras redes, pode
+    esperar(c, h)
+    assert marcar(c, pronta(c), ("youtube",), titulo="x" * 100)[0]["redes"][0]["rede"] == "youtube"
+
+
+def test_ligado_numa_versao_sem_youtube(c):
+    """Quem atualiza da 1.3.0 nao precisa ligar o Buffer de novo; o Facebook so aparece com uma Pagina ligada."""
+    p = DADOS / "contas" / "redes.json"
+    d = json.loads(p.read_text())
+    d["canais"] = [x for x in d["canais"] if x["rede"] != "youtube"]
+    del d["escolha"]["youtube"]
+    p.write_text(json.dumps(d))
+    fb = BUFFER.canais.pop(2)
+    try:
+        BUFFER.modo = "devagar"
+        assert c.get("/api/redes").json()["ligado"]                                           # sem o Buffer, a tela abre do mesmo jeito
+        BUFFER.modo = "normal"
+        r = {x["rede"]: x for x in c.get("/api/redes").json()["redes"]}
+        assert list(r) == ["tiktok", "instagram", "youtube"] and r["youtube"]["canais"] == [{"id": "c-yt", "nome": "Contos do Igor", "problema": None}]
+        n = len(BUFFER.pedidos)
+        c.get("/api/redes")
+        assert len(BUFFER.pedidos) == n                                                       # pergunta uma vez so
+        assert "Facebook ainda não está ligado" in marcar(c, pronta(c), ("facebook",), espera=400)["erro"]
+    finally:
+        BUFFER.canais.insert(2, fb)
+
+
 def test_depois_da_hora_mostra_o_link_ou_o_erro(c):
     h = pronta(c)
     marcar(c, h, ("tiktok", "facebook"))
