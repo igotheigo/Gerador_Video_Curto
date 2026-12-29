@@ -1,8 +1,8 @@
 # Crecrole - instala ou atualiza o gerador de videos na VM. Cole tudo e de Enter.
 bash <<'INSTALAR'
 # Crecrole - instalacao e atualizacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=184fbf64c140720fab70442ea25ee58ab273409c
-RESUMO=acbb86215ad7472eabffd16ccb34177915439ae424bd8cde2958d345cec9393d
+REV=0b7726b07147193a85143b18581fda205ffd5ab0
+RESUMO=1f9553d5d7f9f0ca3635a794ced79027833b230d2143129db951fa81125de30a
 REPO=igotheigo/Gerador_Video_Curto
 IP=${CR_IP:-100.80.17.50}
 BASE=${CR_BASE:-/opt/crecrole}
@@ -125,7 +125,7 @@ else
   echo "-- 2/5 e 3/5: esta versao ja esta instalada e respondendo"
 fi
 
-echo "-- 4/5 testando video, vozes e recorte (na primeira vez baixa uns 600 MB de modelos do GitHub)"
+echo "-- 4/5 testando video, vozes e recorte (na primeira vez baixa uns 800 MB de modelos)"
 docker exec crecrole python -m crecrole.teste < /dev/null > "$TMP/teste.log" 2>&1
 if grep -q '^VIDEO_OK' "$TMP/teste.log"; then :; else
   echo "ERRO: o teste de video falhou:"; tail -5 "$TMP/teste.log"
