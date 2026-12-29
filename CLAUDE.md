@@ -13,6 +13,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/buffer.py` | único arquivo que conhece a API do Buffer |
 | `crecrole/midia.py` | recebe arquivos, confere pelo conteúdo, faz miniatura |
 | `crecrole/voz.py` | Kokoro (padrão), Edge TTS e gravação; apara e iguala o volume; guarda por conteúdo |
+| `crecrole/equalizador.py` | faixas, suavizador de S e efeitos de voz (monstro, gruta…); entra depois do alinhamento |
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
 | `crecrole/plano.py` | linha do tempo e pedido de montagem de cada cena |
 | `crecrole/conferencia.py` | conferência antes de gerar: uma função por regra, em `REGRAS` |
@@ -57,6 +58,11 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
 - A VM não tem faixas livres para redes novas do Docker: manter `network_mode: bridge`.
 - O repositório é público: nada de roteiros, imagens ou vídeos do Igor aqui.
+- **Modelo de voz: sempre o completo (`model.onnx`), nunca o int8.** O int8 apita em 4.800 e 9.600 Hz e chia; foi por isso que o Igor largou as vozes do servidor até a 1.7.0. `test_sem_apito_nas_vozes_do_servidor` mede.
+- Voz misturada: receita em `voz.LOCAIS` (`de`) e um lugar em `VAGAS`, sempre o de uma voz chinesa, porque o modelo aceita exatas 54. O `diz` vem de medida. Não mude a receita nem o nome de uma voz que já existe: histórias prontas usam.
+- Mudou modelo, mistura, tom ou `ACABAMENTO`? Troque `MUDANCA_LOCAL`, que refaz só as vozes do servidor e poupa as do Edge.
+- **Nada pode encolher a "boca":** baixar o tom sem `formant=preserved` fecha as vogais e o brasileiro vira português de Portugal (o Igor ouviu isso no primeiro monstro, 29/12/2026).
+- Equalizador parado não entra no pedido (`limpar` devolve `{}`): assim a voz guardada continua valendo. Efeito novo não pode atrasar o começo da fala, senão a legenda sai do tempo.
 - Voz padrão é a do servidor (Kokoro, Apache-2.0): o Igor quer monetizar e nenhum documento público da Microsoft diz se as do Edge podem ser usadas assim. Manter o aviso na tela.
 - O `onnxruntime` vem com telemetria ligada; `ORT_DISABLE_TELEMETRY=1` (config.py e Dockerfile) desliga. Não tirar.
 - `sherpa-onnx` fica em 1.13.8: a série 2 tirou o fonetizador e o Kokoro deixa de falar português.

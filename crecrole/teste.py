@@ -33,13 +33,14 @@ def video(d):
     return " e ".join(feitos)
 
 
-def fala(qual):
+def fala(*quais):
     def f(d):
-        p = voz.pedido_tts(qual, 0, 0, FRASE)
-        voz.gerar(d, [p])
-        r = voz.pronta(d, p)
-        assert len(r["palavras"]) == len(FRASE) and r["nota"] > voz.NOTA_MINIMA, r
-        return f"{r['dur']} s de fala"
+        pedidos = [voz.pedido_tts(qual, 0, 0, FRASE, eq) for qual, eq in quais]
+        voz.gerar(d, pedidos)
+        prontas = [voz.pronta(d, p) for p in pedidos]
+        for r in prontas:
+            assert len(r["palavras"]) == len(FRASE) and r["nota"] > voz.NOTA_MINIMA, r
+        return f"{sum(r['dur'] for r in prontas):.1f} s de fala"
     return f
 
 
@@ -57,7 +58,7 @@ def recortar(_):
 def principal():
     criar_pastas()
     with tempfile.TemporaryDirectory() as d:
-        for nome, f in (("VIDEO", video), ("LOCAL", fala("local:alex")), ("RECORTE", recortar), ("EDGE", fala("edge:pt-BR-AntonioNeural"))):
+        for nome, f in (("VIDEO", video), ("LOCAL", fala(("local:alex", None), ("local:severino", {"efeito": "monstro"}))), ("RECORTE", recortar), ("EDGE", fala(("edge:pt-BR-AntonioNeural", None)))):
             try:
                 print(f"{nome}_OK {ascii(f(d))}", flush=True)
             except Exception as e:                   # noqa: BLE001

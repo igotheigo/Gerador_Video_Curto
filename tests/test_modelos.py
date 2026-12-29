@@ -47,7 +47,21 @@ def test_nenhum_serve(base, monkeypatch, tmp_path):
     assert not modelos.tem("x") and list(tmp_path.iterdir()) == []
 
 
+def test_versao_antiga_sai_e_reserva_entra(base, monkeypatch, tmp_path):
+    catalogo(monkeypatch, base + "/trocado.onnx")
+    parte = {"nome": "parte", "mb": 1, "sha256": hashlib.sha256(CERTO).hexdigest()}
+    modelos.CATALOGO["x"]["reserva"] = ({**parte, "url": base + "/certo.onnx", "manter": None}, {**parte, "url": base + "/certo.onnx", "manter": ("a",)})
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / "pronto").write_text("resumo da versao antiga")
+    (tmp_path / "x" / "model.int8.onnx").write_bytes(b"velho")
+    assert not modelos.tem("x")
+    d = modelos.pasta("x")
+    assert modelos.tem("x") and sorted(p.name for p in d.iterdir()) == ["certo.onnx", "pronto"] and list(tmp_path.iterdir()) == [d]
+
+
 def test_enderecos_do_catalogo():
-    for item in modelos.CATALOGO.values():
-        for u in (item["url"],) if isinstance(item["url"], str) else item["url"]:
-            assert u.startswith("https://github.com/") and "/releases/download/" in u
+    itens = [x for item in modelos.CATALOGO.values() for x in (item, *item.get("reserva", ()))]
+    for item in itens:
+        assert len(item["sha256"]) == 64
+        for u in (item["url"],) if isinstance(item["url"], str) else item["url"]:                # nada de endereco que aponte para "a ultima versao"
+            assert (u.startswith("https://github.com/") and "/releases/download/" in u) or ("https://huggingface.co/" in u and len(u.split("/resolve/")[1].split("/")[0]) == 40)

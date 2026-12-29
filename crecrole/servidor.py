@@ -19,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import banco, conferencia, contas, midia, plano, postagem, som, voz
+from . import banco, conferencia, contas, equalizador, midia, plano, postagem, som, voz
 from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMOS, MUSICAS, SONS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
@@ -638,7 +638,7 @@ def baixar(hid: str, tipo: str, baixar: int = 0):
 
 @app.get("/api/vozes")
 def lista_de_vozes():
-    return {"vozes": voz.vozes(), "movimentos": MOVIMENTOS, "cores": {k: "#%02x%02x%02x" % v for k, v in CORES.items()},
+    return {"vozes": voz.vozes(), "efeitos": equalizador.para_tela(), "movimentos": MOVIMENTOS, "cores": {k: "#%02x%02x%02x" % v for k, v in CORES.items()},
             "versao": VERSAO}
 
 
@@ -647,7 +647,7 @@ def amostra(d: dict = Body(...)):
     v = banco._voz(d)
     texto = " ".join(str(d.get("texto") or "Naquela tarde, a estrada estava vazia e o vento levantava poeira.").split())[:200]
     pedido = json.dumps({**v, "falado": texto.split()}, ensure_ascii=False, sort_keys=True)
-    arq = AMOSTRAS / (hashlib.sha256(pedido.encode()).hexdigest()[:20] + ".mp3")
+    arq = AMOSTRAS / (hashlib.sha256((voz.MUDANCA + voz.MUDANCA_LOCAL + pedido).encode()).hexdigest()[:20] + ".mp3")
     if not arq.exists():
         r = subprocess.run([sys.executable, "-m", "crecrole.trabalho", "amostra", pedido, str(arq)], stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, timeout=900)

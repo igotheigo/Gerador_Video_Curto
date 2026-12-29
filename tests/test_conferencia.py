@@ -248,6 +248,8 @@ def test_vozes(h):
     v = h["voz"]
     v["personagens"]["Tobias"]["tom"] = -2
     assert ver(h, "vozes")["texto"].startswith("Lobo e Tobias")
+    v["personagens"]["Tobias"]["eq"] = {"efeito": "monstro"}
+    assert ver(h, "vozes")["nivel"] == "certo"
     v["modo"] = "narrador"
     assert ver(h, "vozes")["nivel"] == "olhe" and ver(h, "vozes")["ir"] == "som"
     trocar(h, "Lobo: Solte", "Capitão: Solte")

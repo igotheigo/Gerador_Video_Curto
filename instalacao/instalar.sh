@@ -124,7 +124,7 @@ else
   echo "-- 2/5 e 3/5: esta versao ja esta instalada e respondendo"
 fi
 
-echo "-- 4/5 testando video, vozes e recorte (na primeira vez baixa uns 600 MB de modelos do GitHub)"
+echo "-- 4/5 testando video, vozes e recorte (na primeira vez baixa uns 800 MB de modelos)"
 docker exec crecrole python -m crecrole.teste < /dev/null > "$TMP/teste.log" 2>&1
 if grep -q '^VIDEO_OK' "$TMP/teste.log"; then :; else
   echo "ERRO: o teste de video falhou:"; tail -5 "$TMP/teste.log"

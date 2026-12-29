@@ -44,8 +44,33 @@ O roteiro, a voz e os sons são os mesmos; o que muda:
   Esses limites de ritmo são sugestão nossa, não regra do YouTube.
 - O Buffer só publica Shorts. Baixe o vídeo e envie pelo **YouTube Studio**; o botão está na aba **Vídeo**.
 
-Demora mais. Um teste de 10 minutos, com 149 cenas e 2 núcleos, levou 10 minutos na voz e 8 no vídeo final, com menos de
+Demora mais. Um teste de 10 minutos, com 149 cenas e 2 núcleos, levou uns 8 minutos na voz e 8 no vídeo final, com menos de
 1 GB de memória, e o arquivo ficou com 300 MB. A voz fica guardada: depois, só as linhas mudadas são refeitas.
+
+## Vozes e equalizador
+
+Além das vozes prontas, há seis feitas aqui: cada uma é a média de duas vozes do Kokoro. A descrição ao lado do nome vem de
+medida, não de gosto.
+
+| Voz | Jeito | Feita de |
+|---|---|---|
+| Alex | masculina, média | original |
+| Severino | masculina, grave | Alex e Onyx |
+| Bento | masculina, grave, escura | Alex e Nicola |
+| Santa | masculina, média, viva | original |
+| Cícero | masculina, média, lenta | Alex e George |
+| Raimundo | masculina, grave, viva | Santa e Lewis |
+| Dora | feminina, média, clara | original |
+| Rosa | feminina, média, viva | Dora e Sarah |
+| Inês | feminina, aguda | Dora e Sara |
+
+Em **Voz e som**, cada voz tem um **Equalizador**, inclusive as do Edge:
+
+- **Efeito:** Monstro, Assombração, Gruta, Atrás da porta ou Rádio antigo.
+- **Grave, Médio e Agudo:** de −6 a +6, com 1,5 dB por passo.
+- **S e X:** abaixa só esses sons, em três níveis, sem abafar o resto.
+
+O volume da fala e o tempo da legenda não mudam. A gravação feita por você não passa pelo equalizador.
 
 ## Efeitos sonoros
 
@@ -114,7 +139,7 @@ a página não usa https.
 
 | Peça | Para quê | Licença |
 |---|---|---|
-| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | vozes do servidor: Dora, Alex e Santa | Apache-2.0 |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) com [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | vozes do servidor, três originais e seis misturadas por nós | Apache-2.0 |
 | [edge-tts](https://github.com/rany2/edge-tts) | vozes do Microsoft Edge, opcionais (ver aviso abaixo) | LGPL-3.0 |
 | [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) 300M CTC | achar o tempo de cada palavra na sua gravação | Apache-2.0 |
 | [IS-Net](https://github.com/xuebinqin/DIS), modelo do [rembg](https://github.com/danielgatis/rembg) | recortar personagens | Apache-2.0 |
@@ -125,7 +150,7 @@ a página não usa https.
 [nenhum documento público da Microsoft diz](https://learn.microsoft.com/answers/a/12839267) se o áudio pode ser usado
 para ganhar dinheiro (resposta de um moderador do fórum dela, junho de 2026). Por isso o padrão são as vozes do servidor.
 
-Os três modelos (126, 279 e 170 MB) são baixados na instalação ou no primeiro uso e ficam em `dados/modelos`.
+Os três modelos (350, 279 e 170 MB) são baixados na instalação ou no primeiro uso e ficam em `dados/modelos`.
 Os efeitos sonoros vêm de gravações CC0 (domínio público) e de síntese nossa: [`extras/sons`](extras/sons) monta todos de novo.
 
 ## Mexer no código

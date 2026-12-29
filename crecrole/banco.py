@@ -6,7 +6,7 @@ import shutil
 import threading
 import time
 
-from . import midia, roteiro
+from . import equalizador, midia, roteiro
 from .config import HISTORIAS, TELAS
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .movimento import CAMERAS, MOVIMENTOS
@@ -237,4 +237,6 @@ def ajustar_voz(h, d):
 def _voz(x):
     if not re.fullmatch(r"(edge:[A-Za-z]{2,3}(-[A-Za-z0-9]+){2,4}|local:[a-z]+)", str(x.get("voz", ""))):
         raise Erro("Voz desconhecida.")
-    return {"voz": x["voz"], "vel": int(min(50, max(-50, _num(x.get("vel", 0))))), "tom": int(min(5, max(-5, _num(x.get("tom", 0)))))}
+    eq = equalizador.limpar(x.get("eq"))
+    return {"voz": x["voz"], "vel": int(min(50, max(-50, _num(x.get("vel", 0))))), "tom": int(min(5, max(-5, _num(x.get("tom", 0))))),
+            **({"eq": eq} if eq else {})}

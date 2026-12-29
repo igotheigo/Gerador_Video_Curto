@@ -19,14 +19,26 @@ export async function telaSom(el) {
   legenda();
 }
 
+const SUAVE = ['normal', 'suave', 'bem suave', 'o mais suave'], FAIXAS = [['grave', 'Grave'], ['medio', 'Médio'], ['agudo', 'Agudo']];
+const comSinal = (n) => (+n === 0 ? 'normal' : `${+n > 0 ? '+' : '−'}${Math.abs(n)}`);
+const nomeDoEfeito = (id) => dados.efeitos.find((x) => x.id === id);
+/** O equalizador em poucas palavras, para ler sem abrir: "Monstro, grave +2". */
+const resumoDoSom = (e = {}) => [nomeDoEfeito(e.efeito)?.nome, ...FAIXAS.filter(([k]) => +e[k]).map(([k]) => `${{ grave: 'grave', medio: 'médio', agudo: 'agudo' }[k]} ${comSinal(e[k])}`), +e.s ? `S ${SUAVE[e.s]}` : ''].filter(Boolean).join(', ') || 'natural';
+const equalizador = (e = {}) => html`<details class="ajuda larga eq"><summary><span>Equalizador: <data data-resumo>${resumoDoSom(e)}</data></span></summary><div class="eq-corpo">
+      <label class="campo larga"><span>Efeito</span><select data-eq="efeito"><option value="">Nenhum</option>${dados.efeitos.map((x) => html`<option value="${x.id}" ${x.id === e.efeito ? cru('selected') : ''}>${x.nome}</option>`)}</select><small class="leve mini" data-diz>${nomeDoEfeito(e.efeito)?.diz || 'Muda o jeito da voz: monstro, eco, voz abafada.'}</small></label>
+      ${FAIXAS.map(([k, nome]) => html`<label class="campo"><span>${nome}: <data>${comSinal(e[k] || 0)}</data></span><input type="range" data-eq="${k}" min="-6" max="6" step="1" value="${e[k] || 0}"></label>`)}
+      <label class="campo"><span>S e X: <data>${SUAVE[e.s || 0]}</data></span><input type="range" data-eq="s" min="0" max="3" step="1" value="${e.s || 0}"></label>
+      <div class="larga"><button class="bt menor quieto" data-natural ${resumoDoSom(e) === 'natural' ? cru('disabled') : ''}>Voltar ao natural</button></div></div></details>`;
+
 const passo = (n, mais, menos) => +n === 0 ? 'normal' : `${+n > 0 ? '+' : '−'}${Math.abs(n)}${+n > 0 ? mais : menos}`;
 function umaVoz(v, quem) {
   const existe = dados.vozes.some((x) => x.id === v.voz);
   return html`<div class="voz" data-quem="${quem}">
-    <label class="campo larga"><span>${quem === '' ? 'Voz do narrador' : quem}</span><select data-campo="voz">${GRUPOS.map(([g, nome]) => html`<optgroup label="${nome}">${dados.vozes.filter((x) => x.grupo === g).map((x) => html`<option value="${x.id}" ${x.id === v.voz ? cru('selected') : ''}>${x.nome}, ${x.genero === 'F' ? 'feminina' : 'masculina'}</option>`)}</optgroup>`)}
+    <label class="campo larga"><span>${quem === '' ? 'Voz do narrador' : quem}</span><select data-campo="voz">${GRUPOS.map(([g, nome]) => html`<optgroup label="${nome}">${dados.vozes.filter((x) => x.grupo === g).map((x) => html`<option value="${x.id}" ${x.id === v.voz ? cru('selected') : ''}>${x.nome}, ${x.genero === 'F' ? 'feminina' : 'masculina'}${x.diz ? `, ${x.diz}` : ''}</option>`)}</optgroup>`)}
       ${existe ? '' : html`<option value="${v.voz}" selected>${v.voz.split(':')[1]}</option>`}</select></label>
     <label class="campo"><span>Velocidade: <data>${passo(v.vel, '%', '%')}</data></span><input type="range" data-campo="vel" min="-30" max="40" step="5" value="${v.vel}"></label>
     <label class="campo"><span>Tom: <data>${passo(v.tom, ' agudo', ' grave')}</data></span><input type="range" data-campo="tom" min="-5" max="5" step="1" value="${v.tom}"></label>
+    ${equalizador(v.eq)}
     <div class="linha larga"><button class="bt menor" data-ouvir>${icone('toca')}Ouvir</button>${quem === '' ? '' : html`<button class="bt menor quieto" data-tirar>${icone('lixo')}Tirar personagem</button>`}</div></div>`;
 }
 
@@ -38,9 +50,9 @@ const MODOS = [['narrador', 'Um narrador só', 'A mesma voz lê tudo, até as fa
 function vozes() {
   const el = $('#s-voz'), v = H.d.voz, nomes = Object.keys(v.personagens);
   pintar(el, html`<h2>Quem narra</h2><fieldset class="opcoes folha rente"><legend class="so-leitor">Quem narra</legend>${MODOS.map(([m, nome, diz]) => html`<label><b>${nome}</b><span>${diz}</span><input type="radio" name="modo" value="${m}" ${m === v.modo ? cru('checked') : ''}></label>`)}</fieldset>
-    ${v.modo === 'gravacao' ? html`<p class="nota">Abra cada cena para enviar a sua voz. ${H.d.cenas.filter((c) => c.gravacao).length} de ${H.d.cenas.length} já têm gravação.</p>` : ''}
+    ${v.modo === 'gravacao' ? html`<p class="nota">Abra cada cena para enviar a sua voz. ${H.d.cenas.filter((c) => c.gravacao).length} de ${H.d.cenas.length} já têm gravação. As que faltam usam a voz abaixo.</p>` : ''}
     <div class="folha rente">${umaVoz(v.narrador, '')}${v.modo === 'narrador' ? '' : nomes.map((n) => umaVoz(v.personagens[n], n))}</div>
-    <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>Nenhum documento público da Microsoft diz se as vozes do Edge podem ser usadas em vídeos que dão dinheiro. Dora, Alex e Santa têm licença que permite uso comercial.</p>
+    <p class="nota" id="so-edge" ${usaEdge() ? '' : cru('hidden')}>Nenhum documento público da Microsoft diz se as vozes do Edge podem ser usadas em vídeos que dão dinheiro. As vozes do servidor têm licença que permite uso comercial.</p>
     ${v.modo === 'narrador' && nomes.length ? html`<p class="leve">Personagens guardados: ${nomes.join(', ')}. As vozes deles valem no modo “Uma voz por personagem”.</p>` : ''}
     <form class="linha folha" id="f-nome"><label class="campo" style="flex:1;min-width:11rem"><span>Novo personagem</span><input type="text" maxlength="40" placeholder="Guarda" autocomplete="off"></label><button class="bt" style="align-self:end">Criar</button></form>
     <div class="folha pilha junta"><label class="campo"><span>Nomes difíceis de falar</span><textarea id="pronuncias" rows="3" placeholder="Crecrole = Crecróle">${Object.entries(v.pronuncias).map(([a, b]) => `${a} = ${b}`).join('\n')}</textarea></label>
@@ -48,9 +60,19 @@ function vozes() {
   reguas(el);
   $$('[name=modo]', el).forEach((r) => { r.onchange = () => tentar(async () => { await mudar({ voz: { modo: r.value } }); vozes(); }); });
   $$('.voz', el).forEach((bloco) => {
-    const quem = bloco.dataset.quem, ler = () => Object.fromEntries($$('[data-campo]', bloco).map((x) => [x.dataset.campo, x.type === 'range' ? +x.value : x.value]));
-    $$('input[type=range]', bloco).forEach((x) => { x.oninput = () => { $('data', x.parentElement).textContent = x.dataset.campo === 'vel' ? passo(x.value, '%', '%') : passo(x.value, ' agudo', ' grave'); }; });
-    $$('[data-campo]', bloco).forEach((x) => { x.onchange = () => tentar(async () => { await mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } }); $('#so-edge').hidden = !usaEdge(); }); });
+    const quem = bloco.dataset.quem, valores = (qual) => Object.fromEntries($$(`[data-${qual}]`, bloco).map((x) => [x.dataset[qual], x.type === 'range' ? +x.value : x.value]));
+    const ler = () => ({ ...valores('campo'), eq: valores('eq') });
+    const guardar = () => tentar(async () => { await mudar({ voz: quem === '' ? { narrador: ler() } : { personagens: { ...H.d.voz.personagens, [quem]: ler() } } }); $('#so-edge').hidden = !usaEdge(); });
+    const contar = () => { const e = valores('eq'), r = resumoDoSom(e); $('[data-resumo]', bloco).textContent = r; $('[data-natural]', bloco).disabled = r === 'natural'; $('[data-diz]', bloco).textContent = nomeDoEfeito(e.efeito)?.diz || 'Muda o jeito da voz: monstro, eco, voz abafada.'; };
+    const por = (e) => { $$('[data-eq]', bloco).forEach((x) => { x.value = e[x.dataset.eq] || (x.type === 'range' ? 0 : ''); x.dispatchEvent(new Event('input')); }); contar(); return guardar(); };
+    const dizer = (x) => (x.dataset.campo === 'vel' ? passo(x.value, '%', '%') : x.dataset.campo === 'tom' ? passo(x.value, ' agudo', ' grave') : x.dataset.eq === 's' ? SUAVE[x.value] : comSinal(x.value));
+    $$('input[type=range]', bloco).forEach((x) => { x.oninput = () => { $('data', x.parentElement).textContent = dizer(x); if (x.dataset.eq) contar(); }; });
+    $$('[data-campo], [data-eq]', bloco).forEach((x) => { x.onchange = () => { if (x.dataset.eq) contar(); guardar(); }; });
+    $('[data-natural]', bloco).onclick = async () => {
+      const antes = valores('eq'), id = H.d.id;
+      await por({});
+      recado('A voz voltou ao natural.', false, { nome: 'Desfazer', fazer: () => H.d?.id === id && bloco.isConnected && por(antes) });
+    };
     $('[data-ouvir]', bloco).onclick = (e) => ouvirVoz(e.currentTarget, ler(), quem);
     if ($('[data-tirar]', bloco)) $('[data-tirar]', bloco).onclick = async () => {
       const antes = H.d.voz.personagens, { [quem]: _, ...resto } = antes, id = H.d.id, por = (personagens) => tentar(async () => { await mudar({ voz: { personagens } }); if ($('#s-voz')) vozes(); });

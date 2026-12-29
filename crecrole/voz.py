@@ -14,21 +14,34 @@ from pathlib import Path
 
 import numpy as np
 
-from . import modelos
+from . import equalizador, modelos
 from .alinhar import Alinhador, completar, estimar
 from .config import CPUS, DADOS, TAXA_SOM
-from .ferramentas import Erro, avisar, gravar_json, gravar_wav, ler_json, ler_som
+from .ferramentas import Erro, avisar, gravando, gravar_json, gravar_wav, ler_json, ler_som
 from .roteiro import letras, simples
 
 MUDANCA = "v1"                                   # troque quando mudar o tratamento do som: refaz o que esta guardado
+MUDANCA_LOCAL = "completo-1"                     # so as vozes do servidor: modelo, mistura, tom e acabamento
 VOLUME_FALA = -20.0                              # dBFS da parte falada
 NOTA_MINIMA = -0.75                              # abaixo disso, a gravacao provavelmente diz outra coisa
 
+# "diz" vem de medida (tom, brilho, variacao e ritmo em 8 frases), nao de gosto.
+# "de" diz de quais vozes do Kokoro cada uma e feita, pelo numero dentro do modelo. Duas partes = voz nova, misturada por nos.
 LOCAIS = [
-    {"id": "local:dora", "nome": "Dora", "genero": "F", "sid": 42},
-    {"id": "local:alex", "nome": "Alex", "genero": "M", "sid": 43},
-    {"id": "local:santa", "nome": "Santa", "genero": "M", "sid": 44},
+    {"id": "local:alex", "nome": "Alex", "genero": "M", "diz": "média", "de": {43: 1}},
+    {"id": "local:severino", "nome": "Severino", "genero": "M", "diz": "grave", "de": {43: 0.6, 17: 0.4}},
+    {"id": "local:bento", "nome": "Bento", "genero": "M", "diz": "grave, escura", "de": {43: 0.5, 36: 0.5}},
+    {"id": "local:santa", "nome": "Santa", "genero": "M", "diz": "média, viva", "de": {44: 1}},
+    {"id": "local:cicero", "nome": "Cícero", "genero": "M", "diz": "média, lenta", "de": {43: 0.5, 26: 0.5}},
+    {"id": "local:raimundo", "nome": "Raimundo", "genero": "M", "diz": "grave, viva", "de": {44: 0.5, 27: 0.5}},
+    {"id": "local:dora", "nome": "Dora", "genero": "F", "diz": "média, clara", "de": {42: 1}},
+    {"id": "local:rosa", "nome": "Rosa", "genero": "F", "diz": "média, viva", "de": {42: 0.5, 9: 0.5}},
+    {"id": "local:ines", "nome": "Inês", "genero": "F", "diz": "aguda", "de": {42: 0.5, 35: 0.5}},
 ]
+VAGAS = {"local:severino": 45, "local:bento": 46, "local:cicero": 47, "local:raimundo": 48, "local:rosa": 49, "local:ines": 50}
+#        as misturas ocupam o lugar de vozes chinesas do modelo, que aceita exatamente 54
+VOZES_NO_MODELO = 54
+ACABAMENTO = "highpass=f=70,deesser=i=0.35:m=0.5:f=0.5,bass=g=2:f=160,equalizer=f=3200:t=q:w=1:g=-1.5,treble=g=-2:f=7000"
 EDGE_BASICAS = [
     {"id": "edge:pt-BR-AntonioNeural", "nome": "Antonio", "genero": "M", "grupo": "edge"},
     {"id": "edge:pt-BR-FranciscaNeural", "nome": "Francisca", "genero": "F", "grupo": "edge"},
@@ -41,7 +54,7 @@ EDGE_BASICAS = [
 def vozes():
     """Lista para a tela, sem esperar a internet: a ultima lista do Edge guardada, ou as tres basicas."""
     edge = ler_json(DADOS / "vozes-edge.json")
-    locais = [{**{k: v[k] for k in ("id", "nome", "genero")}, "grupo": "local"} for v in LOCAIS]
+    locais = [{**{k: v[k] for k in ("id", "nome", "genero", "diz")}, "grupo": "local"} for v in LOCAIS]
     return locais + (edge or EDGE_BASICAS)
 
 
@@ -90,8 +103,12 @@ def falar_como(palavras, pronuncias):
     return saida
 
 
-def pedido_tts(voz, vel, tom, falado):
+def pedido_tts(voz, vel, tom, falado, eq=None):
     p = {"tipo": "tts", "voz": voz, "vel": int(vel), "tom": int(tom), "falado": falado}
+    if voz.startswith("local:"):
+        p["modelo"] = MUDANCA_LOCAL
+    if eq:
+        p["eq"] = eq
     return {**p, "chave": _resumo(p)}
 
 
@@ -158,7 +175,7 @@ def so_som(p):
         x = ler_som_bytes(asyncio.run(edge_uma(p))[0])
     else:
         x = Kokoro().falar(p)
-    return aparar(x)[0]
+    return colorir(aparar(x)[0], p.get("eq"))
 
 
 class Conta:
@@ -172,6 +189,7 @@ class Conta:
 
 
 def _guardar(cache, p, x, tempos, nota):
+    x = colorir(x, p.get("eq"))
     gravar_wav(cache / f"{p['chave']}.wav", x)
     gravar_json(cache / f"{p['chave']}.json", {"dur": round(len(x) / TAXA_SOM, 3), "palavras": tempos, "nota": round(nota, 3)})
 
@@ -255,7 +273,7 @@ class Kokoro:
         d = modelos.pasta("voz")
         m = s.OfflineTtsModelConfig(
             kokoro=s.OfflineTtsKokoroModelConfig(
-                model=str(d / "model.int8.onnx"), voices=str(d / "voices.bin"), tokens=str(d / "tokens.txt"),
+                model=str(d / "model.onnx"), voices=str(misturar(d)), tokens=str(d / "tokens.txt"),
                 data_dir=str(d / "espeak-ng-data"), lang="pt-br"),
             num_threads=CPUS, provider="cpu")
         c = s.OfflineTtsConfig(model=m, max_num_sentences=1)
@@ -264,15 +282,42 @@ class Kokoro:
         self.tts = s.OfflineTts(c)
 
     def falar(self, p):
-        sid = next((v["sid"] for v in LOCAIS if v["id"] == p["voz"]), None)
+        sid = next((VAGAS.get(v["id"]) or next(iter(v["de"])) for v in LOCAIS if v["id"] == p["voz"]), None)
         if sid is None:
             raise Erro(f"A voz {p['voz']} não existe mais. Escolha outra.")
         r = self.tts.generate(" ".join(p["falado"]), sid=sid, speed=max(0.5, 1 + p["vel"] / 100))
         x = np.array(r.samples, np.float32)
         if not len(x):
             raise Erro(f"Não consegui falar: “{' '.join(p['falado'])[:60]}”. Confira o texto dessa cena.")
-        filtro = f"rubberband=pitch={2 ** (p['tom'] * 0.9 / 12):.5f}:pitchq=quality" if p["tom"] else None
-        return ler_som_bytes(x.tobytes(), ["-f", "f32le", "-ar", r.sample_rate, "-ac", 1], filtro)
+        filtros = [ACABAMENTO, *mudar_tom(p["tom"])]
+        return ler_som_bytes(x.tobytes(), ["-f", "f32le", "-ar", r.sample_rate, "-ac", 1], ",".join(filtros))
+
+
+def mudar_tom(tom):
+    """Agudo muda a voz inteira. Grave muda pouco a forma das vogais, para nao fechar o "a" e soar portugues de Portugal."""
+    k = 2 ** (tom * 0.9 / 12)
+    if tom >= 0:
+        return [equalizador.altura(k, False)] if tom else []
+    corpo = 1 + 0.015 * tom
+    return [equalizador.altura(corpo, False), equalizador.altura(k / corpo)]
+
+
+def misturar(d):
+    """Escreve, ao lado do modelo, o arquivo de vozes com as nossas misturas. Refaz sozinho quando a receita muda."""
+    receita = hashlib.sha256(json.dumps([[v["id"], list(v["de"].items()), VAGAS.get(v["id"])] for v in LOCAIS]).encode()).hexdigest()[:12]
+    alvo = d / f"vozes-{receita}.bin"
+    if not alvo.exists():
+        original = np.fromfile(d / "voices.bin", np.float32).reshape(VOZES_NO_MODELO, -1)
+        nova = original.copy()
+        for v in LOCAIS:
+            if v["id"] in VAGAS:
+                nova[VAGAS[v["id"]]] = sum(original[n] * parte for n, parte in v["de"].items())
+        with gravando(alvo) as tmp:
+            nova.tofile(tmp)
+        for velho in d.glob("vozes-*.bin"):
+            if velho != alvo:
+                velho.unlink(missing_ok=True)
+    return alvo
 
 
 # ---------------------------------------------------------------- gravacao e tratamento do som
@@ -291,6 +336,16 @@ def ler_som_bytes(dados, formato=(), filtros=None):
     return np.frombuffer(r.stdout, np.float32).copy()
 
 
+def colorir(x, eq):
+    """Equalizador e efeito, sem mexer no comeco da fala nem no volume dela: o tempo das palavras continua valendo."""
+    if not eq:
+        return x
+    y = equalizador.suavizar_s(x.astype(np.float32), eq.get("s", 0))
+    if filtro := equalizador.filtro(eq):
+        y = ler_som_bytes(y.tobytes(), ["-f", "f32le", "-ar", TAXA_SOM, "-ac", 1], filtro)
+    return nivelar(y)
+
+
 def aparar(x):
     """Corta o silencio das pontas e iguala o volume. Devolve (som, segundos cortados no comeco)."""
     passo = TAXA_SOM // 100
@@ -301,9 +356,18 @@ def aparar(x):
     alto = np.flatnonzero(e > max(e.max() - 38, -58))
     a = max(0, alto[0] - 4) * passo
     b = min(len(x), (alto[-1] + 9) * passo)
+    return nivelar(x[a:b], e), a / TAXA_SOM
+
+
+def nivelar(x, e=None):
+    """Deixa a parte falada sempre no mesmo volume e arredonda as pontas."""
+    passo = TAXA_SOM // 100
+    if e is None:
+        n = len(x) // passo
+        e = 20 * np.log10(np.sqrt((x[:n * passo].reshape(n, passo) ** 2).mean(1)) + 1e-9) if n else np.zeros(1)
     fala = e[e > e.max() - 22]
     ganho = 10 ** ((VOLUME_FALA - 10 * np.log10(np.mean(10 ** (fala / 10)))) / 20)
-    y = x[a:b] * ganho
+    y = x * ganho
     pico = np.abs(y).max()
     if pico > 0.95:                              # segura so os picos, sem baixar a fala inteira
         y = np.where(np.abs(y) > 0.6, np.sign(y) * (0.6 + 0.35 * np.tanh((np.abs(y) - 0.6) / 0.35)), y)
@@ -312,4 +376,4 @@ def aparar(x):
     y = y.astype(np.float32)
     y[:borda] *= rampa
     y[-borda:] *= rampa[::-1]
-    return y, a / TAXA_SOM
+    return y

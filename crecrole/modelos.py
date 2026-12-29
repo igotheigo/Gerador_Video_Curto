@@ -1,6 +1,6 @@
 """Modelos que so sao baixados quando alguem precisa deles (ficam em /data/modelos).
 
-Todos vem de "releases" do GitHub, com o resumo sha256 conferido antes de usar. Por isso pode vir de uma copia: o arquivo e sempre o mesmo.
+Todo arquivo tem o resumo sha256 conferido antes de usar. Por isso pode vir de uma copia: o conteudo e sempre o mesmo.
 """
 import hashlib
 import shutil
@@ -12,15 +12,23 @@ from .config import MODELOS
 from .ferramentas import Erro, avisar
 
 SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+VOZ_COMUM = ("voices.bin", "tokens.txt", "espeak-ng-data/", "LICENSE")
 CATALOGO = {
     "voz": {
-        "nome": "vozes do servidor (Kokoro)", "mb": 126,
-        # O sherpa-onnx trocou o arquivo dele em 26/12/2026. As copias guardam o original, que e o testado aqui.
-        "url": ("https://github.com/wildflowerwildflower/kokoro-voice-mirror/releases/download/kokoro-int8-multi-lang-v1_0/kokoro-int8-multi-lang-v1_0.tar.bz2",
-                "https://github.com/maxandroid24/TTS-models/releases/download/v1.0.0/kokoro-int8-multi-lang-v1_0.tar.bz2",
-                SHERPA + "tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"),
-        "sha256": "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653",
-        "manter": ("model.int8.onnx", "voices.bin", "tokens.txt", "espeak-ng-data/", "LICENSE"),
+        "nome": "vozes do servidor (Kokoro)", "mb": 350,
+        # O modelo compactado (int8), usado ate a 1.7.0, apita em 4.800 e 9.600 Hz e e mais lento. Nao voltar para ele.
+        "url": SHERPA + "tts-models/kokoro-multi-lang-v1_0.tar.bz2",
+        "sha256": "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c",
+        "manter": ("model.onnx", *VOZ_COMUM),
+        # O sherpa-onnx ja trocou arquivos no mesmo endereco. Se trocar este, montamos igual: o resto do pacote antigo e identico,
+        # e o modelo vem do Hugging Face, preso numa versao.
+        "reserva": ({"nome": "vozes do servidor (Kokoro), parte 1 de 2", "mb": 126, "manter": VOZ_COMUM,
+                     "url": ("https://github.com/wildflowerwildflower/kokoro-voice-mirror/releases/download/kokoro-int8-multi-lang-v1_0/kokoro-int8-multi-lang-v1_0.tar.bz2",
+                             "https://github.com/maxandroid24/TTS-models/releases/download/v1.0.0/kokoro-int8-multi-lang-v1_0.tar.bz2"),
+                     "sha256": "72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653"},
+                    {"nome": "vozes do servidor (Kokoro), parte 2 de 2", "mb": 326, "manter": None,
+                     "url": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/resolve/8da34122463e59320677a45b8b86ff182ba07c82/model.onnx",
+                     "sha256": "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11"}),
     },
     "alinhador": {
         "nome": "sincronia da legenda (Omnilingual ASR)", "mb": 279,
@@ -38,7 +46,11 @@ CATALOGO = {
 
 
 def tem(qual):
-    return (MODELOS / qual / "pronto").exists()
+    """A versao certa esta no disco? Modelo trocado numa versao nova do programa e baixado de novo, e o antigo sai."""
+    try:
+        return (MODELOS / qual / "pronto").read_text().strip() == CATALOGO[qual]["sha256"]
+    except OSError:
+        return False
 
 
 def pasta(qual):
@@ -51,15 +63,14 @@ def pasta(qual):
     tmp = MODELOS / f".{qual}.tmp"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir()
-    arquivo = tmp / "baixado"
     try:
-        _baixar(item, arquivo)
-        if item["manter"] is None:
-            arquivo.rename(tmp / item["url"].rsplit("/", 1)[1])
-        else:
-            avisar(etapa=f"Abrindo {item['nome']}")
-            _abrir(arquivo, tmp, item["manter"])
-            arquivo.unlink()
+        try:
+            _trazer(item, tmp)
+        except Erro:
+            if not item.get("reserva"):
+                raise
+            for parte in item["reserva"]:
+                _trazer(parte, tmp)
         (tmp / "pronto").write_text(item["sha256"])
         shutil.rmtree(destino, ignore_errors=True)
         tmp.rename(destino)
@@ -68,6 +79,17 @@ def pasta(qual):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return destino
+
+
+def _trazer(item, tmp):
+    arquivo = tmp / "baixado"
+    _baixar(item, arquivo)
+    if item["manter"] is None:
+        arquivo.rename(tmp / item["url"].rsplit("/", 1)[1])
+    else:
+        avisar(etapa=f"Abrindo {item['nome']}")
+        _abrir(arquivo, tmp, item["manter"])
+        arquivo.unlink()
 
 
 def _baixar(item, arquivo):
@@ -96,7 +118,7 @@ def _baixar_de(url, item, arquivo):
                     ultimo = pc
                     avisar(etapa=f"Baixando {item['nome']}, {item['mb']} MB, só na primeira vez", feito=lido, total=total)
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-        raise Erro(f"Não consegui baixar {item['nome']} do GitHub. Confira a internet do servidor e tente de novo.") from e
+        raise Erro(f"Não consegui baixar {item['nome']}. Confira a internet do servidor e tente de novo.") from e
     if resumo.hexdigest() != item["sha256"]:
         raise Erro(f"O arquivo de {item['nome']} chegou diferente do esperado e foi descartado. Tente de novo.")
 

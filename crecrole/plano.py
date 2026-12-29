@@ -35,7 +35,7 @@ def pedidos_de_voz(h, lidas):
             itens = []
             for k, (f, fal) in enumerate(zip(lida["falas"], falado)):
                 x = fala_de(h, f["quem"])
-                itens.append((voz.pedido_tts(x["voz"], x["vel"], x["tom"], fal), [k]))
+                itens.append((voz.pedido_tts(x["voz"], x["vel"], x["tom"], fal, x.get("eq")), [k]))
             saida.append(itens)
     return saida
 

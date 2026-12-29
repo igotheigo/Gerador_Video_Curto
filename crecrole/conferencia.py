@@ -300,6 +300,11 @@ def tremor(H):
     return _item("tremor", "certo", "O tremor aparece pouco, como deve ser") if onde else None
 
 
+def _parecidas(x, y):
+    efeito = [v.get("eq", {}).get("efeito") for v in (x, y)]
+    return x["voz"] == y["voz"] and abs(x["tom"] - y["tom"]) < 2 and efeito[0] == efeito[1]
+
+
 def vozes(H):
     v = H.h["voz"]
     if H.r["sugestoes"]:
@@ -315,9 +320,9 @@ def vozes(H):
     if v["modo"] == "narrador":
         return _item("vozes", "olhe", f"O narrador lê as falas de {_e(quem)}", "Com “Uma voz por personagem”, fica mais fácil saber quem fala.", ir="som")
     todos = [("o narrador", v["narrador"]), *((q, v["personagens"][q]) for q in quem if q in v["personagens"])]
-    iguais = [f"{a} e {b}" for i, (a, x) in enumerate(todos) for b, y in todos[i + 1:] if x["voz"] == y["voz"] and abs(x["tom"] - y["tom"]) < 2]
+    iguais = [f"{a} e {b}" for i, (a, x) in enumerate(todos) for b, y in todos[i + 1:] if _parecidas(x, y)]
     if iguais:
-        return _item("vozes", "olhe", "Vozes quase iguais", f"{'; '.join(iguais)[:1].upper()}{'; '.join(iguais)[1:]}. Troque a voz ou afaste o tom de um deles.", ir="som")
+        return _item("vozes", "olhe", "Vozes quase iguais", f"{'; '.join(iguais)[:1].upper()}{'; '.join(iguais)[1:]}. Troque a voz, afaste o tom ou ponha um efeito em um deles.", ir="som")
     return _item("vozes", "certo", "Cada personagem tem a sua voz")
 
 
