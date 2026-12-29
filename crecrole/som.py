@@ -7,7 +7,7 @@ import subprocess
 import numpy as np
 
 from .config import SONS, SONS_BASICOS, TAXA_SOM
-from .ferramentas import Erro, ffmpeg, gravar_wav, ler_som, motivo
+from .ferramentas import Erro, examinar, ffmpeg, gravar_wav, ler_som, motivo
 from .roteiro import simples
 
 EXTENSOES = {".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".webm"}
@@ -42,6 +42,20 @@ def rotulo(nome, caminho):
 def ficha(caminho):
     """O que o catalogo diz de um som basico; dos enviados nao ha ficha."""
     return FICHAS.get(simples(caminho.stem), {}) if caminho.parent == SONS_BASICOS else {}
+
+
+_medidos = {}
+
+
+def segundos(caminho):
+    """Quanto o som dura. Os do catalogo ja vem medidos; os enviados sao medidos uma vez."""
+    f = ficha(caminho)
+    if f:
+        return f["seg"]
+    chave = (str(caminho), caminho.stat().st_mtime_ns)
+    if chave not in _medidos:
+        _medidos[chave] = min(20.0, examinar(caminho)["dur"])
+    return _medidos[chave]
 
 
 def lista():

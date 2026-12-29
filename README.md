@@ -53,6 +53,15 @@ Se o nome não existir, o vídeo sai sem ele e o aviso sugere o mais parecido.
 
 O que cada um toca está em [`crecrole/sons.json`](crecrole/sons.json); de onde veio, em [`extras/CREDITOS-SONS.md`](extras/CREDITOS-SONS.md).
 
+## Conferência antes de gerar
+
+Na aba **Vídeo**, a linha **Conferência** mostra quantos pontos há para arrumar, sempre atualizada. Ela não impede de gerar.
+Ao tocar, o programa gera só a voz, para saber os tempos de verdade, e separa três listas: **arrume**, **vale olhar** e
+**só você pode responder**. Tocar num ponto leva à linha do roteiro ou à cena.
+
+Ele confere a duração do vídeo e da abertura, imagem parada por mais de 4 segundos, `[pose]` que não funciona, vídeo mais curto que
+a cena, som que não existe ou invade a cena seguinte, quantidade de sons, pausas, tremores, vozes, falas, legenda, tamanho das imagens e música.
+
 ## Instalar ou atualizar na VM
 
 Cole no terminal o conteúdo de [`instalacao/crecrole-bloco.txt`](instalacao/crecrole-bloco.txt). Ele baixa a versão

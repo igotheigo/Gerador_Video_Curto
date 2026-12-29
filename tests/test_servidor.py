@@ -168,6 +168,17 @@ def test_distribuir(c):
 
 # ------------------------------------------------------------------ sons e musicas
 
+def test_conferencia_mede_com_a_voz(c):
+    h = nova(c, "O teto já caía por cima da cozinha. [som: suspense]\nEla voltou, mas o gato tinha sumido. [pose]")
+    antes = h["conferencia"]
+    assert not antes["medida"] and antes["sem_imagem"] == 2 and {"duracao", "pose"} <= {i["id"] for i in antes["itens"] if i["nivel"] == "arrume"}
+    assert c.post(f"/api/historias/{h['id']}/gerar", json={"tipo": "medida"}).status_code == 200
+    assert esperar(c, h, "medida")["estado"] == "pronto"
+    d = c.get(f"/api/historias/{h['id']}").json()
+    assert d["conferencia"]["medida"] and d["medida"] and d["saidas"] == {"previa": None, "final": None}       # so a voz, nenhum video
+    assert c.patch(f"/api/historias/{h['id']}", json={"roteiro": d["roteiro"] + " Rápido."}).json()["conferencia"]["medida"] is False
+
+
 def test_sons_e_musicas(c):
     r = c.post("/api/sons?nome=Trovão Forte", files={"arquivo": ("x.wav", wav())}).json()
     assert r[0] == {"nome": "trovão forte", "basico": False, "tira": True, "grupo": "Enviados", "toca": "", "seg": None, "tambem": []}      # os enviados vem primeiro

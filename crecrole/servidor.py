@@ -19,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import banco, contas, midia, plano, postagem, som, voz
+from . import banco, conferencia, contas, midia, plano, postagem, som, voz
 from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
@@ -342,7 +342,7 @@ def vista(h):
                       "falas": r["falas"][i] if i < len(r["falas"]) else []})
     return {**{k: h[k] for k in ("id", "titulo", "cor", "roteiro", "rev", "voz", "musica", "legenda")}, "cenas": cenas,
             "dur": r["dur"], "medida": r["medida"], "avisos": r["avisos"], "sugestoes": r["sugestoes"], "minimo": MINIMO_TIKTOK,
-            "guardadas": len(h["guardadas"]), "saidas": saidas(h), "trabalhos": fila.ver(h["id"])}
+            "guardadas": len(h["guardadas"]), "conferencia": conferencia.conferir(h), "saidas": saidas(h), "trabalhos": fila.ver(h["id"])}
 
 
 def saidas(h):
@@ -590,7 +590,7 @@ def entregar(p, cache="private, no-cache", nome=None):
 @app.post("/api/historias/{hid}/gerar")
 def gerar(hid: str, d: dict = Body(...), quem: dict = Depends(eu)):
     h, tipo = banco.ler(hid), d.get("tipo")
-    if tipo not in ("previa", "final"):
+    if tipo not in ("previa", "final", "medida"):
         raise Erro("Escolha prévia ou vídeo final.")
     if not h["cenas"]:
         raise Erro("O roteiro está vazio. Escreva pelo menos uma linha.")

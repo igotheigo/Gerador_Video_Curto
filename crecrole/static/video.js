@@ -3,10 +3,12 @@ import { $, $$, api, base, html, icone, mb, pintar, segundos, tentar } from './n
 import { H, vigiar } from './historia.js';
 import { trilho } from './mola.js';
 import { painelEnvios } from './agendar.js';
+import { linhaDaConferencia, refazerConferencia } from './conferencia.js';
 
 const qualVer = {};               // historia -> 'previa' | 'final' escolhido pelo Igor
 const ativo = (t) => t.estado === 'espera' || t.estado === 'fazendo';
 const doVideo = () => H.d.trabalhos.filter((t) => t.tipo === 'previa' || t.tipo === 'final');
+const NOMES = { final: 'Vídeo final', previa: 'Prévia', medida: 'Conferência' };
 let desenhado = '';
 
 export function painelVideo(el) {
@@ -25,6 +27,7 @@ export function painelVideo(el) {
     ${s?.avisos.map((a) => html`<p class="nota">${a}</p>`) || ''}
     ${semErro ? '' : html`<p class="nota erro">${erro.erro}</p>`}
     <div id="andamento" class="pilha junta"></div>
+    <div id="conferencia"></div>
     <div class="pilha junta">
       ${final?.atual ? baixar(d, final) : ''}
       <button class="bt ${final?.atual ? '' : 'papel'}" data-gerar="previa" ${d.cenas.length ? '' : 'disabled'}>Gerar prévia</button>
@@ -50,6 +53,8 @@ export function painelVideo(el) {
   if (q) trilho(q, { itens: () => $$('button', q), atual: () => $('[aria-pressed=true]', q), escolher: (b) => b.click(), de });
   desenhado = '';
   andamento(el);
+  linhaDaConferencia($('#conferencia', el));
+  refazerConferencia();
   painelEnvios($('#envios', el));
 }
 const baixar = (d, f) => html`<a class="bt ${f.atual ? 'forte' : ''}" href="${base}historias/${d.id}/final.mp4?baixar=1" download>${icone('baixa')}Baixar vídeo final, ${mb(f.mb)}</a>`;
@@ -59,10 +64,10 @@ const lista = (ns) => { const x = ns.slice(0, 8), fim = ns.length > 8 ? ` e mais
 export function andamento(el) {
   const caixa = el && $('#andamento', el);
   if (!caixa) return;
-  const ts = doVideo().filter(ativo), chave = ts.map((t) => t.id + t.estado).join();
+  const ts = H.d.trabalhos.filter((t) => t.tipo in NOMES && ativo(t)), chave = ts.map((t) => t.id + t.estado).join();
   if (chave !== desenhado) {
     desenhado = chave;
-    pintar(caixa, ts.map((t) => html`<div class="pilha junta" data-trabalho="${t.id}"><div class="conta"><b>${t.tipo === 'final' ? 'Vídeo final' : 'Prévia'}</b><span class="etapa"></span></div>
+    pintar(caixa, ts.map((t) => html`<div class="pilha junta" data-trabalho="${t.id}"><div class="conta"><b>${NOMES[t.tipo]}</b><span class="etapa"></span></div>
       <div class="barra" role="progressbar" aria-label="Andamento"><i></i></div><button class="bt menor quieto" data-cancelar="${t.id}">Cancelar</button></div>`));
     $$('[data-cancelar]', caixa).forEach((b) => { b.onclick = () => tentar(async () => { await api(`trabalhos/${b.dataset.cancelar}`, { metodo: 'DELETE' }); H.d.trabalhos = (await api(`historias/${H.d.id}/trabalhos`)).trabalhos; painelVideo(el); }); });
   }
@@ -72,4 +77,5 @@ export function andamento(el) {
     $('.barra i', x).style.setProperty('--p', t.parte);
     $('.barra', x).setAttribute('aria-valuenow', Math.round(t.parte * 100));
   }
+  refazerConferencia(true);
 }

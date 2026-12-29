@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-PRIORIDADE = {"postar": -1, "recorte": 0, "previa": 1, "final": 2}     # postagem tem hora: passa na frente
+PRIORIDADE = {"postar": -1, "recorte": 0, "medida": 0, "previa": 1, "final": 2}     # postagem tem hora: passa na frente
 
 
 class Fila:

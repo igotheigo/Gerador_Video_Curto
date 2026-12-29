@@ -1,6 +1,7 @@
 // Aba Roteiro: texto livre, uma linha por cena, guardado sozinho.
 import { $, $$, api, caixa, html, pintar, plural, recado, segundos, tentar } from './nucleo.js';
 import { listaDeSons } from './efeitos.js';
+import { quieto } from './mola.js';
 import { H, mudar } from './historia.js';
 
 export function telaRoteiro(el) {
@@ -60,6 +61,17 @@ export function telaRoteiro(el) {
   H.aoSair.push(() => { removeEventListener('pagehide', sair); removeEventListener('dentro', sair); return guardar(); });
   contas();
   espelhar();
+  if (H.linha) requestAnimationFrame(irParaLinha);              // depois que a tela nova volta para o alto
+}
+
+/** Mostra uma linha do roteiro sem abrir o teclado: rola ate ela e acende por um instante. */
+export function irParaLinha() {
+  const l = $('#espelho')?.children[H.linha - 1];
+  H.linha = null;
+  if (!l) return;
+  l.scrollIntoView({ block: 'center', behavior: quieto.matches ? 'auto' : 'smooth' });
+  l.classList.add('acesa');
+  setTimeout(() => l.classList.remove('acesa'), 2600);
 }
 
 async function escolherSom() {

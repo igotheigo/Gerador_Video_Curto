@@ -19,6 +19,7 @@ const DESENHOS = {
   fecha: 'M6.5 6.5l11 11M17.5 6.5l-11 11', certo: 'M5 12.8l4.5 4.5L19 7.5', microfone: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21',
   opcoes: 'M6 12h.01M12 12h.01M18 12h.01', roteiro: 'M5 6h14M5 10.5h14M5 15h14M5 19.5h8', cenas: 'M4 6.5h11v14H4zM7.5 3.5H20v13.5',
   relogio: 'M12 3.8a8.2 8.2 0 1 0 0 16.4a8.2 8.2 0 0 0 0-16.4zM12 7.8V12l2.8 2',
+  atencao: 'M12 4.2l8.6 15.3H3.4zM12 10v4.4M12 17.2h.01',
   som: 'M5 10v4M9 6.5v11M13 9v6M17 4.5v15M21 10v4', video: 'M4 5.5h16v13H4zM10 9.3v5.4l4.6-2.7z',
 };
 const PONTOS = new Set(['opcoes']);

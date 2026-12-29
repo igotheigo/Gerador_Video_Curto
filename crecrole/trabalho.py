@@ -2,6 +2,7 @@
 
     python -m crecrole.trabalho final <historia>      video 1080x1920, 30 quadros por segundo
     python -m crecrole.trabalho previa <historia>     versao pequena e rapida, aceita cenas sem imagem
+    python -m crecrole.trabalho medida <historia>     so a voz, para a conferencia saber os tempos de verdade
     python -m crecrole.trabalho recorte <historia> <arquivo>
     python -m crecrole.trabalho postar <historia> <postagem>   envia o video ao Buffer e agenda em cada rede
     python -m crecrole.trabalho amostra '<pedido em json>' <saida>
@@ -94,6 +95,14 @@ def video(formato, hid):
     avisar(pronto={"dur": round(dur, 1), "avisos": avisos})
 
 
+def medida(hid):
+    """Gera so a narracao. Nada se perde: a previa e o video final usam a mesma voz guardada."""
+    h = banco.ler(hid)
+    avisar(etapa="Gerando a voz")
+    num_filho(voz.gerar, banco.pasta(hid) / "cache" / "voz", [p for itens in plano.pedidos_de_voz(h, banco.ler_roteiro(h)["cenas"]) for p, _ in itens])
+    avisar(pronto={})
+
+
 def fazer_recortes(h, pasta):
     faltam = [f for c in h["cenas"] if banco.tipo_de(c) == "camadas" for f in c["personagens"] if not recorte_de(pasta, f).exists()]
     for i, f in enumerate(faltam):
@@ -153,6 +162,8 @@ def principal(args):
     try:
         if args[0] in FORMATOS:
             video(args[0], args[1])
+        elif args[0] == "medida":
+            medida(args[1])
         elif args[0] == "recorte":
             pasta = banco.pasta(args[1]) / "midia"
             avisar(etapa="Recortando o personagem")

@@ -40,25 +40,27 @@ def pedidos_de_voz(h, lidas):
     return saida
 
 
-def linha_do_tempo(lidas, pedidos, cache, sons=None):
+def linha_do_tempo(lidas, pedidos, cache, sons=None, pronta=voz.pronta):
     """Junta tudo numa linha do tempo. Devolve (cenas, dur, avisos), em segundos.
 
     cena = {"ini", "dur", "falas": [(wav, inicio no video, de, ate)], "efeitos": [(som, inicio no video)],
-            "palavras": [(texto, a, b, fala)], "tremores": [[inicio, forca, some]], "trocas": [inicio], "nota"}
+            "palavras": [(texto, a, b, fala)], "tremores": [[inicio, forca, some]], "trocas": [inicio],
+            "pausas": [(inicio no video, segundos)], "nota"}
     Palavras, tremores e trocas contam a partir do comeco da cena.
     """
     cenas, inicio, avisos = [], 0.0, []
     for n, (lida, itens) in enumerate(zip(lidas, pedidos)):
-        x = {"ini": round(inicio, 4), "falas": [], "palavras": [], "tremores": [], "trocas": [], "efeitos": [], "nota": 0.0}
+        x = {"ini": round(inicio, 4), "falas": [], "palavras": [], "tremores": [], "trocas": [], "efeitos": [], "pausas": [], "nota": 0.0}
         t = 0.05 if n == 0 else ANTES
         for pedido, quais in itens:
-            r = voz.pronta(cache, pedido)
+            r = pronta(cache, pedido)
             if not r:
                 raise Erro("A narração não ficou pronta. Tente gerar de novo.")
             if pedido["tipo"] == "gravacao":
                 x["nota"] = r["nota"]
             falas = [lida["falas"][k] for k in quais]
             esperas = _esperas(falas, r)
+            x["pausas"] += [(round(inicio + t + onde + sum(q for _, q in esperas[:i]), 3), quanto) for i, (onde, quanto) in enumerate(esperas)]
 
             def em(s, t0=t, esperas=esperas):          # instante no som -> instante na cena
                 return round(t0 + s + sum(quanto for onde, quanto in esperas if onde <= s + 1e-9), 3)

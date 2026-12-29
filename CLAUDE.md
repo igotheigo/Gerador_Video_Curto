@@ -15,6 +15,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/voz.py` | Kokoro (padrão), Edge TTS e gravação; apara e iguala o volume; guarda por conteúdo |
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
 | `crecrole/plano.py` | linha do tempo e pedido de montagem de cada cena |
+| `crecrole/conferencia.py` | conferência antes de gerar: uma função por regra, em `REGRAS` |
 | `crecrole/movimento.py`, `legenda.py`, `cena.py` | câmera, tremor, personagem, legenda e os quadros da cena |
 | `crecrole/sons/`, `sons.json` | os 165 efeitos e o catálogo: nome, grupo, o que toca, duração, volume na mistura e apelidos |
 | `extras/sons/` | refaz os efeitos: `receitas.txt`, fontes em `acervo.json`, créditos em `extras/CREDITOS-SONS.md` |
@@ -41,6 +42,9 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Som novo: linha em `extras/sons/receitas.txt`, fonte em `acervo.json` e `python extras/sons/montar.py <nome>` (sem nome, refaz tudo e os créditos). **Só gravação CC0** ou síntese nossa: o Igor ganha dinheiro com os vídeos. Confira a licença na ficha de cada gravação, não na do acervo.
 - Não tire nem troque o nome de um som que já existe: roteiros antigos usam. Som enviado ganha do básico de mesmo nome e de qualquer apelido.
 - Mudou a lista de sons? Atualize também `retencao/08-sons-do-crecrole.md` no projeto do Claude: é por ela que os agentes escritores sabem o que existe.
+- Conferência: "arrume" é só para o que tira dinheiro, não funciona ou estraga a cena; o resto é "olhe". Ela aconselha e **nunca impede de gerar**. As regras vêm do checklist de retenção do Igor (documento `retencao/01` do projeto do Claude): se ele mudar, mude aqui. Regra nova pede teste em `tests/test_conferencia.py`, e a história boa de lá tem de continuar sem nenhum aviso.
+- A conferência imita o comportamento do programa (pose ignorada em `movimento.quando_trocar`, clipe que congela em `cena.Clipe`). Mudou lá? Mude aqui.
+- `roteiro.tempo_de_fala` foi calibrado com a voz do servidor. Trocou a voz padrão? Meça de novo.
 - Kwai é na mão, sem hashtag. No Facebook, o Buffer não tem o rótulo de IA.
 - O Igor usa TikTok, Instagram e YouTube, que ocupam as três vagas do Buffer grátis, e deixou o Facebook de lado (28/12/2026). O Facebook continua no código e só aparece na tela com uma Página ligada.
 - YouTube: título e categoria são obrigatórios no Buffer, só vai como Short de até 3 minutos, sem `<` nem `>`, marcado como "não é para crianças" e sem o rótulo de IA, porque as imagens são desenho. O título nasce vazio de propósito: o nome da história pode entregar o final.
