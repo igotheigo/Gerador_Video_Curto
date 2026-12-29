@@ -120,6 +120,11 @@
 "titulo": "Running 04.wav",
 "autor": "kingsrow"
 },
+"181811": {
+"parte": "dev",
+"titulo": "wash hands.wav",
+"autor": "keweldog"
+},
 "181934": {
 "parte": "dev",
 "titulo": "Applause2.wav",
@@ -675,6 +680,11 @@
 "titulo": "found keys 2.wav",
 "autor": "apinasaundi"
 },
+"406643": {
+"parte": "dev",
+"titulo": "Blowing Out Candle_harsh.wav",
+"autor": "tlcolbe"
+},
 "410404": {
 "parte": "dev",
 "titulo": "Fire.000924_0418.wav",
@@ -734,6 +744,11 @@
 "parte": "eval",
 "titulo": "sheep bleat sound",
 "autor": "Garuda1982"
+},
+"432913": {
+"parte": "dev",
+"titulo": "key_drop.wav",
+"autor": "Kyanite_"
 },
 "434196": {
 "parte": "dev",

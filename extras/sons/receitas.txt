@@ -155,3 +155,7 @@ sanfona|Música curta|Frase curta de sanfona|255223 0.28-4.2|hp=80 a some=.7 v=-
 flauta|Música curta|Frase curta de pífano|*flauta|v=-3
 zabumba|Música curta|Batida de zabumba, dois compassos|*zabumba|
 triângulo|Música curta|Triângulo de forró, dois compassos|*triangulo|v=-5
+chave caindo|Casa e objetos|Chave batendo e quicando no chão|432913 0.02-0.95|hp=300 some=.3 sala=.16
+carimbo|Casa e objetos|Uma carimbada seca na mesa|399664 0.58-0.82 x.75|hp=50
+esfregando|Casa e objetos|Roupa ensaboada sendo esfregada|181811 1.0-3.4|hp=150 some=.3
+sopro|Gente|Sopro curto, de apagar vela|406643 1.17-1.45 x.75|hp=80 some=.1

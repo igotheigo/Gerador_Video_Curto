@@ -16,7 +16,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/alinhar.py` | tempo de cada palavra, com o texto já conhecido (alinhamento forçado) |
 | `crecrole/plano.py` | linha do tempo e pedido de montagem de cada cena |
 | `crecrole/movimento.py`, `legenda.py`, `cena.py` | câmera, tremor, personagem, legenda e os quadros da cena |
-| `crecrole/sons/`, `sons.json` | os 160 efeitos e o catálogo: nome, grupo, o que toca, duração, volume na mistura e apelidos |
+| `crecrole/sons/`, `sons.json` | os 164 efeitos e o catálogo: nome, grupo, o que toca, duração, volume na mistura e apelidos |
 | `extras/sons/` | refaz os efeitos: `receitas.txt`, fontes em `acervo.json`, créditos em `extras/CREDITOS-SONS.md` |
 | `crecrole/som.py` | mistura, música e efeitos que abaixam na fala, volume em -14 LUFS |
 | `crecrole/trabalho.py` | faz um trabalho inteiro num processo à parte |

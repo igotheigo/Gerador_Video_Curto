@@ -58,13 +58,16 @@ def lista():
 
 
 def parecido(nome, achados):
-    """O som que a pessoa talvez quisesse escrever, ou None."""
+    """O som que a pessoa talvez quisesse escrever, ou None. `achados` pode ser so uma lista de nomes."""
     perto = difflib.get_close_matches(nome, achados, 1, 0.88)
     if not perto:                                # "passos na areia" -> passos; "galope de cavalo" -> galope
         perto = sorted((n for n in achados if len(n) > 2 and f" {n} " in f" {nome} "), key=len, reverse=True)
     if not perto:                                # "trovoes" -> trovão
         perto = difflib.get_close_matches(nome, [n for n in achados if n[:1] == nome[:1]], 1, 0.72)
-    return rotulo(simples(achados[perto[0]].stem), achados[perto[0]]) if perto else None
+    if not perto:
+        return None
+    p = sons(apelidos=True).get(perto[0])
+    return rotulo(simples(p.stem), p) if p else perto[0]
 
 
 def decibeis(x):

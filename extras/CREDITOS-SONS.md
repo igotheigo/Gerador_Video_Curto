@@ -160,3 +160,7 @@ asas, coração, espada, flecha, impacto, passos, suspense, trombeta e vento sã
 | flauta | [Flute - staccato - A5 (LDFlute_stac_A4_v3_rr1.wav)](https://freesound.org/s/373333/), de Samulis; [Flute - vibrato sustain - A5 (LDFlute_susvib_A4_v1_1.wav)](https://freesound.org/s/373290/), de Samulis; [Flute - staccato - C6 (LDFlute_stac_C5_v3_rr1.wav)](https://freesound.org/s/373336/), de Samulis; [Flute - vibrato sustain - E5 (LDFlute_susvib_E4_v1_2.wav)](https://freesound.org/s/373299/), de Samulis |
 | zabumba | síntese nossa |
 | triângulo | síntese nossa |
+| chave caindo | [key_drop.wav](https://freesound.org/s/432913/), de Kyanite_ |
+| carimbo | [Knock on door #3.MP3](https://freesound.org/s/399664/), de SoundsForHim |
+| esfregando | [wash hands.wav](https://freesound.org/s/181811/), de keweldog |
+| sopro | [Blowing Out Candle_harsh.wav](https://freesound.org/s/406643/), de tlcolbe |

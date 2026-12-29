@@ -47,6 +47,7 @@
   {"nome": "risada malvada", "grupo": "Gente", "toca": "Risada de vilão, com eco", "seg": 2.9},
   {"nome": "risadas", "grupo": "Gente", "toca": "Roda de gente rindo", "seg": 2.9},
   {"nome": "ronco", "grupo": "Gente", "toca": "Ronco de quem dorme", "seg": 3.1},
+  {"nome": "sopro", "grupo": "Gente", "toca": "Sopro curto, de apagar vela", "seg": 0.4},
   {"nome": "suspiro", "grupo": "Gente", "toca": "Suspiro cansado ou aliviado", "seg": 1.6, "volume": -2.0},
   {"nome": "sussurros", "grupo": "Gente", "toca": "Vozes cochichando, sinistras, sem palavra clara", "seg": 3.0, "volume": -3.0},
   {"nome": "torcida", "grupo": "Gente", "toca": "Povo vibrando", "seg": 3.5},
@@ -86,11 +87,14 @@
   {"nome": "baú", "grupo": "Casa e objetos", "toca": "Trinco, tampa rangendo e baque de madeira", "seg": 1.5},
   {"nome": "bigorna", "grupo": "Casa e objetos", "toca": "Três marteladas de ferreiro na bigorna", "seg": 1.7},
   {"nome": "brinde", "grupo": "Casa e objetos", "toca": "Copos brindando", "seg": 0.8},
+  {"nome": "carimbo", "grupo": "Casa e objetos", "toca": "Uma carimbada seca na mesa", "seg": 0.3},
   {"nome": "carroça", "grupo": "Casa e objetos", "toca": "Carroça de madeira passando", "seg": 4.5},
   {"nome": "cavando", "grupo": "Casa e objetos", "toca": "Pá entrando na terra e jogando fora", "seg": 2.8},
   {"nome": "chave", "grupo": "Casa e objetos", "toca": "Chave virando na fechadura", "seg": 1.6},
+  {"nome": "chave caindo", "grupo": "Casa e objetos", "toca": "Chave batendo e quicando no chão", "seg": 0.6},
   {"nome": "chaves", "grupo": "Casa e objetos", "toca": "Molho de chaves balançando", "seg": 1.7},
   {"nome": "corrente", "grupo": "Casa e objetos", "toca": "Corrente de ferro arrastando e caindo", "seg": 1.7},
+  {"nome": "esfregando", "grupo": "Casa e objetos", "toca": "Roupa ensaboada sendo esfregada", "seg": 2.2},
   {"nome": "machado", "grupo": "Casa e objetos", "toca": "Duas machadadas na lenha", "seg": 2.0},
   {"nome": "madeira quebrando", "grupo": "Casa e objetos", "toca": "Tábua rachando e partindo", "seg": 1.6},
   {"nome": "martelo", "grupo": "Casa e objetos", "toca": "Marteladas em prego", "seg": 1.2},
@@ -190,6 +194,7 @@
   "cochicho": "sussurros",
   "respiração": "ofegante",
   "fiu-fiu": "assobio",
+  "vela apagando": "sopro",
   "correndo": "passos correndo",
   "corrida": "passos correndo",
   "gigante": "passos de gigante",
@@ -241,6 +246,10 @@
   "fanfarra": "vitória",
   "violão": "viola",
   "acordeão": "sanfona",
-  "pífano": "flauta"
+  "pífano": "flauta",
+  "carimbada": "carimbo",
+  "lavando roupa": "esfregando",
+  "roupa": "pano",
+  "chave no chão": "chave caindo"
  }
 }

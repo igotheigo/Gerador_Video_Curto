@@ -80,7 +80,7 @@ def test_musica_curta_repete_sem_buraco(seg):
 
 def test_sons_basicos_abrem_e_batem_com_o_catalogo():
     arqs = {p.stem: p for p in SONS_BASICOS.glob("*.mp3")}
-    assert len(som.FICHAS) == 160 and set(arqs) == set(som.FICHAS)          # nome de arquivo simples, sem acento, igual ao do catalogo
+    assert len(som.FICHAS) == 164 and set(arqs) == set(som.FICHAS)          # nome de arquivo simples, sem acento, igual ao do catalogo
     for nome, f in som.FICHAS.items():
         x = ler_som(arqs[nome])
         assert 0.2 < len(x) / T < 8 and abs(len(x) / T - f["seg"]) < 0.2, nome
@@ -112,6 +112,7 @@ def test_nome_errado_tem_sugestao():
     achados = som.sons(apelidos=True)
     for escrito, certo in (("trovoes", "trovão"), ("espada quebrada", "espada"), ("pedra caindo", "pedras"), ("passos na areia", "passos"), ("galope de cavalo", "galope"), ("corujas", "coruja"), ("batida porta", "batida na porta"), ("cavalos", "galope"), ("sussurrando", "sussurros")):
         assert som.parecido(escrito, achados) == certo, (escrito, som.parecido(escrito, achados))
+    assert som.parecido("corujas", set(achados)) == "coruja" and som.parecido("zabumbas", {"zabumba", "x"}) == "zabumba"
     assert som.parecido("helicoptero", achados) is None and som.parecido("nada", achados) is None
 
 
