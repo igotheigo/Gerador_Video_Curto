@@ -258,11 +258,11 @@ def test_sons_e_musicas_sao_de_todos_mas_tem_dono(porta, igor):
     maria = convidar(igor, porta)
     som = lambda c, n: c.post(f"/api/sons?nome={n}", files={"arquivo": ("x.wav", wav())})
     tira = lambda c, n: {s["nome"]: s["tira"] for s in c.get("/api/sons").json()}[n]
-    assert som(igor, "porteira").status_code == 200 and som(maria, "berrante").status_code == 200
-    assert tira(maria, "berrante") and not tira(maria, "porteira") and tira(igor, "berrante") and not tira(igor, "flecha")
+    assert som(igor, "porteira").status_code == 200 and som(maria, "buzina").status_code == 200
+    assert tira(maria, "buzina") and not tira(maria, "porteira") and tira(igor, "buzina") and not tira(igor, "flecha")
     assert som(maria, "porteira").status_code == 400 and som(maria, "flecha").status_code == 400    # nao troca o som dos outros
-    assert som(maria, "berrante").status_code == 200
-    assert maria.delete("/api/sons/porteira").status_code == 403 and maria.delete("/api/sons/berrante").status_code == 200
+    assert som(maria, "buzina").status_code == 200
+    assert maria.delete("/api/sons/porteira").status_code == 403 and maria.delete("/api/sons/buzina").status_code == 200
     assert igor.delete("/api/sons/porteira").status_code == 200
     m = igor.post("/api/musicas", files={"arquivo": ("Baião.wav", wav(3))}).json()["nova"]
     assert [x["tira"] for x in maria.get("/api/musicas").json()] == [False] and "dono" not in maria.get("/api/musicas").text

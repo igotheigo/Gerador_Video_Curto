@@ -1,4 +1,5 @@
 """Mistura do som: narracao, som dos clipes, e musica e efeitos que abaixam sozinhos durante a fala."""
+import difflib
 import json
 import re
 import subprocess
@@ -14,20 +15,56 @@ ALVO_LUFS = -14.0                                # volume que TikTok, YouTube e 
 NA_FALA = -9.0                                   # dB que a musica e os efeitos perdem enquanto alguem fala
 
 
-def sons():
-    """{nome simples: caminho}. Um som enviado pelo Igor substitui o basico de mesmo nome."""
+_catalogo = json.loads(SONS_BASICOS.with_suffix(".json").read_text(encoding="utf-8"))
+GRUPOS = _catalogo["grupos"]
+FICHAS = {simples(s["nome"]): s for s in _catalogo["sons"]}
+APELIDOS = {simples(a): simples(n) for a, n in _catalogo["apelidos"].items()}
+
+
+def sons(apelidos=False):
+    """{nome simples: caminho}. Um som enviado pelo Igor substitui o basico de mesmo nome, e ganha de qualquer apelido."""
     achados = {}
     for pasta in (SONS_BASICOS, SONS):
         if pasta.is_dir():
             for p in sorted(pasta.iterdir()):
                 if p.suffix.lower() in EXTENSOES:
                     achados[simples(p.stem)] = p
+    if apelidos:
+        achados = {**{a: achados[n] for a, n in APELIDOS.items() if n in achados}, **achados}
     return achados
 
 
 def rotulo(nome, caminho):
     """Como mostrar o nome: com os acentos que o Igor escreveu."""
-    return {"coracao": "coração"}.get(nome, nome) if caminho.parent == SONS_BASICOS else caminho.stem
+    return ficha(caminho).get("nome", nome) if caminho.parent == SONS_BASICOS else caminho.stem
+
+
+def ficha(caminho):
+    """O que o catalogo diz de um som basico; dos enviados nao ha ficha."""
+    return FICHAS.get(simples(caminho.stem), {}) if caminho.parent == SONS_BASICOS else {}
+
+
+def lista():
+    """Todos os sons para mostrar: primeiro os enviados, depois os grupos do catalogo."""
+    tambem = {}
+    for a, n in _catalogo["apelidos"].items():
+        tambem.setdefault(simples(n), []).append(a)
+    itens = []
+    for n, p in sons().items():
+        f = ficha(p)
+        itens.append({"nome": rotulo(n, p), "basico": p.parent == SONS_BASICOS, "grupo": f.get("grupo", "Enviados"), "toca": f.get("toca", ""),
+                      "seg": f.get("seg"), "tambem": tambem.get(n, []) if f else []})
+    return sorted(itens, key=lambda s: (GRUPOS.index(s["grupo"]) if s["grupo"] in GRUPOS else -1, simples(s["nome"])))
+
+
+def parecido(nome, achados):
+    """O som que a pessoa talvez quisesse escrever, ou None."""
+    perto = difflib.get_close_matches(nome, achados, 1, 0.88)
+    if not perto:                                # "passos na areia" -> passos; "galope de cavalo" -> galope
+        perto = sorted((n for n in achados if len(n) > 2 and f" {n} " in f" {nome} "), key=len, reverse=True)
+    if not perto:                                # "trovoes" -> trovão
+        perto = difflib.get_close_matches(nome, [n for n in achados if n[:1] == nome[:1]], 1, 0.72)
+    return rotulo(simples(achados[perto[0]].stem), achados[perto[0]]) if perto else None
 
 
 def decibeis(x):
@@ -119,7 +156,7 @@ def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_music
     for caminho, inicio in efeitos:
         x = ler_som(caminho, 2, maximo=20)
         if len(x):
-            somar(ceder(nivelar(x, -21), inicio, fundo), inicio)
+            somar(ceder(nivelar(x, -21 + ficha(caminho).get("volume", 0)), inicio, fundo), inicio)
     lidas = {}
     for wav, inicio, de, ate in falas:
         if wav not in lidas:

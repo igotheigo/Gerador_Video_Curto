@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from crecrole import som
+from crecrole.config import SONS, SONS_BASICOS
 from crecrole.config import TAXA_SOM as T
 from crecrole.ferramentas import gravar_wav, ler_som, rodar
 
@@ -75,9 +78,50 @@ def test_musica_curta_repete_sem_buraco(seg):
     assert e.min() > 0.6 * e.max()
 
 
-def test_sons_basicos_abrem():
-    s = som.sons()
-    assert {"flecha", "trombeta", "passos", "asas"} <= set(s)
-    for p in s.values():
-        x = ler_som(p)
-        assert 0.5 < len(x) / T < 6 and np.abs(x).max() > .3
+def test_sons_basicos_abrem_e_batem_com_o_catalogo():
+    arqs = {p.stem: p for p in SONS_BASICOS.glob("*.mp3")}
+    assert len(som.FICHAS) == 160 and set(arqs) == set(som.FICHAS)          # nome de arquivo simples, sem acento, igual ao do catalogo
+    for nome, f in som.FICHAS.items():
+        x = ler_som(arqs[nome])
+        assert 0.2 < len(x) / T < 8 and abs(len(x) / T - f["seg"]) < 0.2, nome
+        assert 0.5 < np.abs(x).max() <= 1.05 and np.abs(x[:T // 4]).max() > 0.005, nome    # tem som, e desde o comeco
+        assert f["grupo"] in som.GRUPOS and 5 < len(f["toca"]) < 90 and -9 <= f.get("volume", 0) <= 3, nome
+
+
+def test_creditos_de_todos_os_sons():
+    texto = (Path(__file__).parent.parent / "extras" / "CREDITOS-SONS.md").read_text(encoding="utf-8")
+    faltam = [f["nome"] for f in som.FICHAS.values() if f"| {f['nome']} |" not in texto and f["nome"] not in
+              ("asas", "coração", "espada", "flecha", "impacto", "passos", "suspense", "trombeta", "vento")]
+    assert not faltam
+
+
+def test_apelidos():
+    achados = som.sons(apelidos=True)
+    assert all(n in som.FICHAS and a not in som.FICHAS for a, n in som.APELIDOS.items())
+    assert achados["lobo"].stem == "uivo" and achados["fogo"].stem == "fogueira" and achados["tique taque"].stem == "tique-taque"
+    assert "lobo" not in som.sons()                                         # apelido nao aparece na lista nem ocupa nome
+    try:
+        gravar_wav(SONS / "Lobo.wav", tom(300, 1))
+        assert som.sons(apelidos=True)["lobo"].parent == SONS               # o que a pessoa enviou ganha do apelido
+        assert som.lista()[0] == {"nome": "Lobo", "basico": False, "grupo": "Enviados", "toca": "", "seg": None, "tambem": []}
+    finally:
+        (SONS / "Lobo.wav").unlink(missing_ok=True)
+
+
+def test_nome_errado_tem_sugestao():
+    achados = som.sons(apelidos=True)
+    for escrito, certo in (("trovoes", "trovão"), ("espada quebrada", "espada"), ("pedra caindo", "pedras"), ("passos na areia", "passos"), ("galope de cavalo", "galope"), ("corujas", "coruja"), ("batida porta", "batida na porta"), ("cavalos", "galope"), ("sussurrando", "sussurros")):
+        assert som.parecido(escrito, achados) == certo, (escrito, som.parecido(escrito, achados))
+    assert som.parecido("helicoptero", achados) is None and som.parecido("nada", achados) is None
+
+
+def test_volume_de_cada_som(tmp_path):
+    """Som de ambiente do catalogo toca mais baixo que uma pancada."""
+    baixo = next(n for n, f in som.FICHAS.items() if f.get("volume", 0) <= -4)
+    copia = tmp_path / "igual.mp3"
+    copia.write_bytes((SONS_BASICOS / f"{baixo}.mp3").read_bytes())
+    fortes = []
+    for arq in (copia, SONS_BASICOS / f"{baixo}.mp3"):
+        som.misturar(tmp_path / "m.wav", 8, [], efeitos=[(arq, 0)])
+        fortes.append(np.sqrt((ler_som(tmp_path / "m.wav") ** 2).mean()))
+    assert abs(20 * np.log10(fortes[1] / fortes[0]) - som.FICHAS[baixo]["volume"]) < 0.3

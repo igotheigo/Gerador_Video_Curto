@@ -1,5 +1,6 @@
 // Aba Roteiro: texto livre, uma linha por cena, guardado sozinho.
-import { $, $$, api, base, caixa, html, icone, pintar, plural, recado, segundos, tentar, tocar } from './nucleo.js';
+import { $, $$, api, caixa, html, pintar, plural, recado, segundos, tentar } from './nucleo.js';
+import { listaDeSons } from './efeitos.js';
 import { H, mudar } from './historia.js';
 
 export function telaRoteiro(el) {
@@ -17,7 +18,7 @@ export function telaRoteiro(el) {
       <div><dt>Uma linha, uma cena</dt><dd>Cada linha tem a sua imagem. Para outra fala na mesma imagem, comece a linha com <code>+</code>.</dd></div>
       <div><dt><code>Guarda: Abra o portão!</code></dt><dd>Fala de personagem. O nome precisa estar na lista de personagens, em Voz e som.</dd></div>
       <div><dt><code>[tremor]</code></dt><dd>A câmera treme. Pode ser <code>[tremor: leve]</code> ou <code>[tremor: forte]</code>.</dd></div>
-      <div><dt><code>[som: flecha]</code></dt><dd>Toca um efeito. No fim da linha, toca no começo da cena. No meio da frase, toca naquela palavra. O tremor segue a mesma regra.</dd></div>
+      <div><dt><code>[som: flecha]</code></dt><dd>Toca um efeito. São mais de 150: toque em Som para procurar e ouvir. No fim da linha, toca no começo da cena. No meio da frase, toca naquela palavra. O tremor segue a mesma regra.</dd></div>
       <div><dt><code>[pausa: 1]</code></dt><dd>Um segundo de silêncio naquele ponto.</dd></div>
       <div><dt><code>[pose]</code></dt><dd>Muda para a próxima pose naquela palavra. Sem isso, as poses dividem o tempo da cena em partes iguais.</dd></div>
       <div><dt><code># lembrete</code></dt><dd>Linha só para você. Não entra no vídeo.</dd></div></dl></details>`);
@@ -64,11 +65,8 @@ export function telaRoteiro(el) {
 async function escolherSom() {
   const sons = await tentar(() => api('sons'));
   if (!sons) return null;
-  return caixa(html`<h2>Qual som?</h2><ul class="lista">${sons.map((s) => html`<li><span>${s.nome}</span>
-    <button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button><button class="bt menor papel" data-valor="${s.nome}">Usar</button></li>`)}</ul>
-    <div class="fim"><button class="bt" data-valor="">Cancelar</button></div>`, (d) => {
-    $$('[data-ouvir]', d).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); tocar(`${base}sons/${encodeURIComponent(b.dataset.ouvir)}/ouvir`, b); }; });
-  });
+  return caixa(html`<h2>Qual som?</h2><div class="escolher"></div><div class="fim"><button class="bt" data-valor="">Cancelar</button></div>`, (d) =>
+    listaDeSons($('.escolher', d), sons, (s) => html`<button class="bt menor papel" data-valor="${s.nome}" aria-label="Usar ${s.nome}">Usar</button>`, 'Nenhum som com esse nome. Você pode enviar o seu em Voz e som.'));
 }
 
 function falta(d) {

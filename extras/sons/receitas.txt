@@ -1,0 +1,157 @@
+# Receita de cada som. Uma linha por som:  nome | grupo | o que toca | camadas | opcoes
+#
+# Camada:  fonte de-ate [@quando] [gGANHO em dB] [xVELOCIDADE]       varias camadas separadas por " + "
+#   fonte = numero do Freesound (acervo FSD50K), oga:trecho-do-nome (OpenGameArt), *nome (sintese.py ou orquestra.py) ou @nome (montar.py)
+# Opcoes:  hp=corta graves abaixo de X Hz   sala=eco   some=sumico no fim, em segundos   a=som de ambiente   v=volume na mistura, em dB
+# Depois de mudar:  python extras/sons/montar.py [nome do som]
+galo|Aves|Um canto de galo, inteiro|385820 0.0-2.05|hp=200 some=.25
+galinha|Aves|Galinha cacarejando|232495 2.55-4.60|hp=200 some=.2
+coruja|Aves|Coruja piando no escuro|398734 1.08-3.9|hp=180 some=.4
+gavião|Aves|Grito agudo de ave de rapina, que desce no fim|*gaviao|v=-1
+gralha|Aves|Três grasnados de corvo ou gralha|346318 0.36-2.62|hp=350 some=.2
+pomba|Aves|Pomba arrulhando|319512 10.2-12.75|hp=150 some=.2
+pato|Aves|Três grasnados de pato, cômico|418509 0.0-0.30 + 418509 0.0-0.30 @.36 x1.05 + 418509 0.0-0.30 @.78 x.95|hp=200 sala=.08
+passarinhos|Aves|Passarinhos cantando de manhã|118577 12.18-18.18|hp=900 a v=-6
+filhotes|Aves|Pios de filhotes no ninho|116135 7.05-10.05|hp=1700 a v=-4
+bicadas|Aves|Bicadas rápidas em madeira, como pica-pau|434196 3.0-5.2|hp=300 some=.2
+asas grandes|Aves|Asa grande batendo devagar, pesada|146328 0.12-2.94 x.85|hp=40 some=.3
+revoada|Aves|Um bando levantando voo de repente|153277 0.0-1.14 + 231270 2.83-5.83 @.15|hp=180 some=.8
+cobra|Bichos|Chiado de cobra|343927 0.0-0.63 + 343927 0.0-0.63 @.72 x.93 g-2|hp=800 sala=.1
+cascavel|Bichos|Chocalho de cascavel|*cascavel|v=-2
+cachorro|Bichos|Latidos bravos|332176 0.05-1.6|hp=120 some=.15
+uivo|Bichos|Lobos uivando ao longe|378334 0.3-4.34|hp=150 some=.8
+gato|Bichos|Um miado|66518 0.16-1.14|hp=200 some=.1
+boi|Bichos|Mugido|233130 0.72-2.85|hp=70 some=.3
+ovelha|Bichos|Balido de ovelha|428103 16.14-17.6|hp=150 some=.25
+bode|Bichos|Balido de cabrito|200333 4.79-6.80|hp=200 some=.2
+burro|Bichos|Zurro de burro|oga:donkey-bray 0.1-1.72|hp=120 some=.1
+galope|Bichos|Montaria galopando|392235 0.0-3.81|hp=60 a some=.6
+rosnado|Bichos|Rosnado grave de fera|20208 4.40-7.05|hp=40 some=.4
+rugido|Bichos|Rugido de bicho enorme|202072 0.0-2.82|hp=35 some=.3
+monstro|Bichos|Voz de criatura, arrastada e assustadora|oga:Demon.Growl 0.1-3.16|hp=40 some=.4
+morcegos|Bichos|Guinchos de morcego|oga:bat_01.flac 0.0-1.33 + oga:bat_03.flac 0.0-1.26 @1.1 g-2|hp=500 some=.2
+rato|Bichos|Guinchos de rato|143125 0.0-1.42|hp=1600 some=.15
+sapo|Bichos|Sapos coaxando|149092 18.95-21.2|hp=150 some=.3
+grilos|Bichos|Grilo na noite calma|134772 13.8-19.8|hp=1500 a v=-8
+abelhas|Bichos|Enxame zumbindo|372595 11.31-15.81|hp=90 a v=-3
+mosca|Bichos|Uma mosca rodeando|395593 23.6-26.6|hp=120 a v=-4
+espada saindo|Batalha|Lâmina saindo da bainha|387957 0.08-1.75|hp=300 some=.25
+espadas|Batalha|Luta de espadas: dois choques seguidos|oga:/sword.10.ogg 0.15-1.1 + oga:/sword.9.ogg 0.12-1.4 @.62 g-1|hp=200 some=.2
+golpe no ar|Batalha|Lâmina cortando o ar, sem acertar nada|oga:swosh-03 0.0-0.57|hp=100 sala=.06
+escudo|Batalha|Pancada de arma em escudo|319529 0-1.2 + oga:metal_close_01 0-.9 g-1|hp=60 sala=.1 some=.2
+arco|Batalha|Corda do arco soltando a flecha, sem baque|394178 0.03-0.45|hp=80 sala=.12
+flecha passando|Batalha|Flecha ou pedra cortando o ar: errou, sem baque|394004 2.52-3.32|hp=200 sala=.05
+flechada|Batalha|Flecha cravando na madeira: acertou|196562 0.0-0.76|hp=70 sala=.08
+faca|Batalha|Faca sendo amolada|426317 0-1.2 + 426317 0-1.2 @.62 x.95|hp=300 some=.1
+soco|Batalha|Soco seco|oga:hit36 0.10-0.68|hp=45 some=.1
+chicote|Batalha|Estalo de chicote|394099 0.01-0.85|hp=100 sala=.1
+queda|Batalha|Corpo caindo no chão|346693 0.74-1.4|hp=40 some=.15
+armadura|Batalha|Alguém de armadura andando|@armadura + 391882 0.44-3.04 g-3|hp=100 some=.2 v=-2
+marcha|Batalha|Tropa marchando|@marcha|hp=50 some=.7
+tambor de guerra|Batalha|Tambores graves de guerra|oga:horde_war_drums 3.58-7.58|hp=30 a some=.6
+rufar de tambor|Batalha|Rufo de caixa, para anunciar|19433 0.0-3.2|hp=80 a some=.25
+berrante|Batalha|Berrante chamando, grave e longo|*berrante|
+grito de guerra|Batalha|Muita gente gritando com raiva|316640 4.53-7.53|hp=120 a some=.7
+batida na porta|Casa e objetos|Quatro batidas em porta de madeira|399663 0.82-1.98|hp=60 sala=.12
+uma batida|Casa e objetos|Uma batida só na madeira, para repetir no roteiro|399664 0.58-0.82|hp=60 sala=.14
+porta abrindo|Casa e objetos|Trinco e porta velha rangendo ao abrir|216878 0.03-2.57|hp=120 some=.2
+porta batendo|Casa e objetos|Porta fechada com força|421478 0.0-0.9|hp=40 sala=.12
+portão|Casa e objetos|Portão pesado de ferro rangendo|336888 0.0-3.2|hp=45 some=.4
+chave|Casa e objetos|Chave virando na fechadura|235661 0.42-2.0|hp=150 some=.15
+chaves|Casa e objetos|Molho de chaves balançando|405698 0-1.7|hp=400 some=.2
+corrente|Casa e objetos|Corrente de ferro arrastando e caindo|386172 0-.6 + 386173 0-.7 @.45 g-2 + 386172 0-.6 @.9 x.93 + 386213 0-1 @1.35|hp=100 some=.2
+sino|Casa e objetos|Uma badalada de sino de igreja|394657 5.83-7.88|hp=100 some=.8
+sinos|Casa e objetos|Sinos de aviso ou de festa, sem parar|393782 2-6.5|hp=150 a some=1
+sineta|Casa e objetos|Sininho de mão|396420 0.2-2.63|hp=400 some=.4
+moedas|Casa e objetos|Moedas caindo|250650 0.28-2.11|hp=300 some=.2
+papel|Casa e objetos|Carta ou mapa sendo desdobrado|oga:snd_close_map 0.30-1.6|hp=200 some=.15
+papel rasgando|Casa e objetos|Papel rasgado de uma vez|10424 5.60-6.53|hp=200 some=.1
+papel amassando|Casa e objetos|Papel amassado com raiva|405320 0-2|hp=150 some=.2
+vidro quebrando|Casa e objetos|Vidro se espatifando|328611 0-1.8|hp=200 some=.2
+pote quebrando|Casa e objetos|Pote de barro se quebrando|233607 0.12-0.80 x.72 + oga:bfh1_rock_breaking_01 0.0-0.5 g-3 x.9|hp=120 sala=.1 some=.15
+madeira quebrando|Casa e objetos|Tábua rachando e partindo|183450 0.06-1.72|hp=70 some=.2
+martelo|Casa e objetos|Marteladas em prego|204946 8.22-9.55|hp=80 some=.1
+bigorna|Casa e objetos|Três marteladas de ferreiro na bigorna|434339 0.20-0.80 + 434339 2.36-2.76 @.62 + 434339 5.71-6.2 @1.24|hp=150 sala=.15
+serrote|Casa e objetos|Serrando madeira|320734 9.04-11.84|hp=120 a some=.2
+machado|Casa e objetos|Duas machadadas na lenha|386222 5.96-7.0 + 386222 14.97-15.94 @1.15|hp=60 some=.15
+cavando|Casa e objetos|Pá entrando na terra e jogando fora|422758 0.0-.45 x.78 + oga:sow_0 0-.9 @.5 g-1 + 422758 0.0-.45 @1.35 x.72 + oga:sow_0 0-.9 @1.85 x.92 g-1|hp=60 some=.15
+baú|Casa e objetos|Trinco, tampa rangendo e baque de madeira|402465 0.03-0.2 g4 + 219499 0.08-0.9 @.2 x.8 + 369988 baque @1.28 g-1|hp=70 some=.15 sala=.1
+brinde|Casa e objetos|Copos brindando|104815 0.19-1.1|hp=400 some=.15
+panela|Casa e objetos|Tampa de panela levando pancada|266949 0.0-1.42|hp=120 some=.25
+rangido|Casa e objetos|Madeira velha rangendo sob peso|125956 0.15-2.6|hp=100 some=.3
+pano|Casa e objetos|Roupa ou capa se mexendo|280205 6.71-7.91|hp=100 some=.2 v=-3
+carroça|Casa e objetos|Carroça de madeira passando|113524 6.87-11.37|hp=60 a some=1
+chuva|Água|Chuva caindo|323427 2-9|hp=100 a some=1.4 v=-5
+goteira|Água|Gotas pingando, com eco de gruta|418009 10.02-13.52|hp=250 sala=.3 some=.3 v=-3
+rio|Água|Água de riacho correndo|420482 14.6-20.6|hp=120 a some=1.2 v=-5
+mergulho|Água|Alguém ou algo grande caindo na água|oga:cannon_miss_0 0.0-1.5|hp=50 some=.25
+bebendo|Água|Goles grandes de água|383734 2.41-4.43|hp=100 some=.15
+água caindo|Água|Água sendo despejada em pote|163732 3.98-6.98|hp=120 a some=.4 v=-2
+fervendo|Água|Panela fervendo|343743 3.41-7.41|hp=90 a some=.7 v=-4
+bolhas|Água|Bolhas embaixo da água|332658 5-7.4|hp=100 a some=.3
+fogueira|Fogo|Fogueira estalando|410404 3.54-9.54|hp=80 a some=1.2 v=-4
+acendendo|Fogo|Algo sendo aceso: risco e chama|272003 7.18-8.40|hp=200 some=.25
+labareda|Fogo|Chama grande subindo de repente|244926 0.12-2.5|hp=40 some=.6
+pavio|Fogo|Pavio chiando enquanto queima|140715 0.0-3.0|hp=500 a some=.3 v=-3
+explosão|Fogo|Explosão com pedaços caindo|388329 0.09-3.4|hp=28 some=.6 v=2
+trovão|Natureza|Trovão forte e perto|243778 2-6.5|hp=28 some=1 v=2
+trovão longe|Natureza|Trovão distante rolando|341947 11.55-16.58|hp=28 some=1.2 v=-3
+tempestade|Natureza|Chuva forte, vento e trovão|341331 8.85-15.85|hp=35 a some=1.4 v=-2
+vento forte|Natureza|Ventania uivando|344887 2.29-8.29|hp=60 a some=1.2 v=-2
+folhas|Natureza|Mato se mexendo|106130 0.08-1.2 + oga:rustle05 0.0-0.95 @.85 g-3|hp=200 some=.2
+galho quebrando|Natureza|Graveto estalando: alguém pisou|319231 0.64-1.1|hp=120 some=.15
+pedras|Natureza|Pedras rolando e caindo|@pedras|hp=60 some=.25
+pedra arrastando|Natureza|Laje de pedra deslizando|oga:stone_door.ogg 0.05-1.55 x.85 + oga:boulder_drop_0 0.0-1.0 @1.62 g-4|hp=40 some=.25
+desmoronamento|Natureza|Teto ou barranco desabando|oga:cave_in 0.25-4.2|hp=30 some=.7 v=1
+terremoto|Natureza|Chão tremendo, grave e longo|*terremoto|v=1
+árvore caindo|Natureza|Tronco estala, tomba e bate no chão|354104 0.0-1.5 g-1 + oga:chop-tree-fall 0.0-2.18 @1.2|hp=40 some=.3
+multidão|Gente|Falatório de praça ou feira|266191 2-7.5|hp=100 a some=1.2 v=-5
+torcida|Gente|Povo vibrando|400587 2.0-5.5|hp=120 a some=.8
+vaia|Gente|Povo vaiando|333391 boo|hp=100 a some=.5
+palmas|Gente|Aplauso|181934 0.0-3.5|hp=150 a some=.8
+risada|Gente|Homem dando risada|203719 0.16-2.3|hp=100 some=.3
+risadas|Gente|Roda de gente rindo|138112 1.0-3.9|hp=120 a some=.5
+risada malvada|Gente|Risada de vilão, com eco|315923 0.0-2.9|hp=70 some=.4
+choro|Gente|Pessoa soluçando|196156 10.2-13.4|hp=120 a some=.5
+bebê|Gente|Bebê chorando|351770 9.28-12.11|hp=200 some=.4
+grito|Gente|Grito de homem com medo|249791 0.04-2.1|hp=150 some=.25
+espanto|Gente|Puxada de ar de susto|204606 0.22-0.95|hp=150 some=.1
+sussurros|Gente|Vozes cochichando, sinistras, sem palavra clara|143902 0.0-3.2|hp=200 a some=.7 v=-3
+ofegante|Gente|Respiração de quem correu|202271 3.27-6.27|hp=120 a some=.4 v=-3
+suspiro|Gente|Suspiro cansado ou aliviado|318088 0.05-1.7|hp=120 some=.2 v=-2
+tosse|Gente|Homem tossindo|51136 0.03-1.7|hp=100 some=.15
+espirro|Gente|Um espirro|157297 3.36-4.55|hp=120 some=.1
+ronco|Gente|Ronco de quem dorme|180148 11.11-14.26|hp=60 some=.3
+mastigando|Gente|Mordidas crocantes|382662 0.28-2.3|hp=120 some=.2 v=-2
+assobio|Gente|Assobio de chamar, fiu-fiu|*assobio|v=-2
+passos correndo|Passos|Corrida rápida|181575 1.78-4.3|hp=60 a some=.4
+passos na madeira|Passos|Andando em assoalho|365011 1.0-4.0|hp=40 a some=.2
+passos na pedra|Passos|Andando em salão de pedra, com eco|@pedra|hp=80
+passos nas folhas|Passos|Andando em folha seca|259697 3.3-6.1|hp=150 a some=.3
+passos na lama|Passos|Andando na lama|@lama|hp=80
+passos na água|Passos|Andando em água rasa|249911 5.65-8.45|hp=120 a some=.3
+passos de gigante|Passos|Três passadas enormes que fazem o chão tremer|*passos de gigante|v=1
+arrastando|Passos|Coisa pesada sendo puxada pelo chão, duas vezes|oga:scrape-1.wav 0.0-1.14 x.88 + oga:scrape-2.wav 0.0-1.28 @1.35 x.88|hp=60 some=.2
+susto|Narrativa|Golpe de cordas de filme de terror|*susto|v=1
+virada|Narrativa|Pancada grave de cinema, para a revelação|*virada|v=2
+subida|Narrativa|Som que cresce 3 s e corta seco: ponha 3 s antes do momento|*subida|
+tensão|Narrativa|Zumbido grave de perigo, 6 s de fundo|*tensao|v=-4
+mistério|Narrativa|Harpa e violoncelo, clima de enigma|*misterio|v=-2
+descoberta|Narrativa|Quatro notas claras que sobem: entendeu, achou|*descoberta|v=-2
+magia|Narrativa|Chuva de sininhos que sobe|*magia|v=-3
+brilho|Narrativa|Um "plim" de coisa preciosa|*brilho|v=-4
+vitória|Narrativa|Fanfarra curta de trompete|*vitoria|
+derrota|Narrativa|Trombone que cai em quatro notas: deu errado, cômico|*derrota|v=-2
+triste|Narrativa|Violoncelo lento: perda, despedida|*triste|v=-2
+lembrança|Narrativa|Harpa descendo: volta ao passado|415435 0-3.4|hp=80 some=.8 v=-3
+engraçado|Narrativa|Mola: "boing"|*engracado|v=-2
+sorrateiro|Narrativa|Pizzicato de quem anda na ponta dos pés|*sorrateiro|v=-1
+escorregão|Narrativa|Assobio que cai e baque, cômico|*escorregao|v=-2
+zumbido|Narrativa|Ouvido zunindo depois da pancada|*zumbido|v=-6
+passagem|Narrativa|Vento rápido para trocar de lugar ou de tempo|*passagem|v=-2
+tique-taque|Narrativa|Relógio batendo rápido: tempo acabando|416619 0.5-4.1|hp=150 a some=.3 v=-3
+viola|Música curta|Um acorde de viola|44364 0.0-2.35|hp=70 some=.5
+sanfona|Música curta|Frase curta de sanfona|255223 0.28-4.2|hp=80 a some=.7 v=-2
+flauta|Música curta|Frase curta de pífano|*flauta|v=-3
+zabumba|Música curta|Batida de zabumba, dois compassos|*zabumba|
+triângulo|Música curta|Triângulo de forró, dois compassos|*triangulo|v=-5

@@ -1,6 +1,7 @@
 // Aba Voz e som: quem narra, personagens, nomes dificeis, musica, efeitos e legenda.
 import { $, $$, api, base, confirmar, cru, enviar, escolherArquivos, html, icone, minutos, pintar, recado, reguas, tentar, tocar } from './nucleo.js';
 import { H, mudar } from './historia.js';
+import { listaDeSons } from './efeitos.js';
 
 let dados = null;
 const GRUPOS = [['local', 'Do servidor, livres para uso comercial'], ['edge', 'Microsoft Edge'], ['outras', 'Microsoft Edge, outros sotaques']];
@@ -107,11 +108,9 @@ async function mandar(b, caminho, depois) {
 
 function efeitos(lista) {
   const el = $('#s-sons');
-  pintar(el, html`<h2>Efeitos sonoros</h2><p class="leve">Escreva <code>[som: nome]</code> no roteiro. Valem para todas as histórias.</p>
-    <ul class="lista folha rente">${lista.map((s) => html`<li><span>${s.nome}${s.basico ? '' : html` <span class="leve mini">enviado</span>`}</span><button class="bt menor quieto" data-ouvir="${s.nome}" aria-label="Ouvir ${s.nome}">${icone('toca')}</button>
-      ${!s.tira ? '' : html`<button class="bt menor quieto" data-tirar="${s.nome}" aria-label="Apagar ${s.nome}">${icone('lixo')}</button>`}</li>`)}</ul>
+  pintar(el, html`<h2>Efeitos sonoros</h2><p class="leve">Escreva <code>[som: nome]</code> no roteiro. São ${lista.length} sons, e valem para todas as histórias.</p><div class="escolher pilha junta"></div>
     <form class="linha folha" id="f-som"><label class="campo" style="flex:1;min-width:11rem"><span>Nome do som novo</span><input type="text" maxlength="40" placeholder="porta" autocomplete="off"></label><button class="bt" style="align-self:end">${icone('sobe')}Enviar som</button></form>`);
-  $$('[data-ouvir]', el).forEach((b) => { b.onclick = () => tocar(`${base}sons/${encodeURIComponent(b.dataset.ouvir)}/ouvir`, b); });
+  listaDeSons($('.escolher', el), lista, (s) => (s.tira ? html`<button class="bt menor quieto" data-tirar="${s.nome}" aria-label="Apagar ${s.nome}">${icone('lixo')}</button>` : ''), 'Nenhum som com esse nome. Envie o seu aqui embaixo.');
   $$('[data-tirar]', el).forEach((b) => { b.onclick = async () => { if (await confirmar('Apagar som?', `“${b.dataset.tirar}” deixa de tocar nas histórias que usam esse nome.`, 'Apagar')) tentar(async () => efeitos(await api(`sons/${encodeURIComponent(b.dataset.tirar)}`, { metodo: 'DELETE' }))); }; });
   $('#f-som').onsubmit = (e) => { e.preventDefault(); const nome = $('input', e.target).value.trim(); mandar($('button', e.target), () => `sons?nome=${encodeURIComponent(nome)}`, (l) => { efeitos(l); recado('Som guardado.'); }); };
 }

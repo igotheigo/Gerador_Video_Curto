@@ -76,8 +76,9 @@ a { color: var(--tom); }
 .campo { display: grid; gap: 0.35rem; }
 .campo > span, .campo > label { font-weight: 500; font-size: 0.9375rem; }
 data { color: var(--texto-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-input[type=text], input[type=password], input[type=datetime-local], select, textarea { width: 100%; border: 0; border-radius: 0.75rem; background: var(--cheio); padding: 0.6rem 0.9rem; min-height: 2.75rem; transition: box-shadow 0.2s, background-color 0.2s; }
-input[type=text]:focus, input[type=password]:focus, input[type=datetime-local]:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 2px var(--tinta); }
+input[type=text], input[type=search], input[type=password], input[type=datetime-local], select, textarea { width: 100%; border: 0; border-radius: 0.75rem; background: var(--cheio); padding: 0.6rem 0.9rem; min-height: 2.75rem; transition: box-shadow 0.2s, background-color 0.2s; }
+input[type=text]:focus, input[type=search]:focus, input[type=password]:focus, input[type=datetime-local]:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 2px var(--tinta); }
+input[type=search] { appearance: none; -webkit-appearance: none; margin: 0; }
 ::placeholder { color: var(--texto-3); opacity: 1; }
 select { appearance: none; padding-right: 2.4rem; text-overflow: ellipsis; cursor: pointer;
   background: var(--cheio) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.5l4-4 4 4M8 14.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 0.7rem center / 1.2rem; }
@@ -120,6 +121,11 @@ code { font: 500 0.92em ui-monospace, "SF Mono", Menlo, Consolas, monospace; bac
 .lista > li { position: relative; display: flex; align-items: center; gap: 0.6rem; min-height: 3.1rem; padding-block: 0.2rem; }
 .lista > li + li::before { content: ""; position: absolute; inset: 0 -1rem auto var(--recuo, 0); border-top: 0.5px solid var(--linha); }
 .lista > li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sons { max-height: 60dvh; overflow: auto; overscroll-behavior: contain; }
+.sons > li { padding-block: 0.55rem; } .sons > li small { display: block; margin-top: 0.1rem; }
+.sons > .grupo { min-height: 0; padding: 1rem 0 0.35rem; } .sons > .grupo::before, .sons > .grupo + li::before { display: none !important; }
+.sons > .grupo h3 { margin: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.006em; color: var(--texto-2); }
+.procurar { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.6rem; }
 details.ajuda > summary { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; font-weight: 600; cursor: pointer; list-style: none; user-select: none; }
 details.ajuda > summary::-webkit-details-marker { display: none; }
 details.ajuda > summary::after { content: ""; width: 0.55rem; height: 0.55rem; margin-right: 0.3rem; border: solid var(--texto-3); border-width: 0 0.14rem 0.14rem 0; transform: rotate(-45deg); transition: transform 0.5s var(--mola); }
@@ -273,7 +279,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (prefers-color-scheme: dark) { #veu { background: rgb(0 0 0 / 0.55); } }
 dialog { color: var(--texto); } dialog:focus { outline: none; }
 dialog::backdrop { background: transparent; }
-#caixa { position: fixed; z-index: 50; inset: auto 0 calc(0.5rem + var(--baixo)); margin: 0 auto; width: calc(100vw - 1rem); max-width: 34rem; max-height: calc(92dvh - 1rem); padding: 0 1.2rem 1.2rem; border-radius: 2.1rem; overflow: auto; overscroll-behavior: contain; }
+#caixa { position: fixed; z-index: 50; inset: auto 0 calc(0.5rem + max(var(--baixo), var(--teclado, 0px))); margin: 0 auto; width: calc(100vw - 1rem); max-width: 34rem; max-height: calc(92dvh - 1rem - var(--teclado, 0px)); padding: 0 1.2rem 1.2rem; border-radius: 2.1rem; overflow: auto; overscroll-behavior: contain; }
 #caixa.saindo { display: block; touch-action: none; }
 .puxador { position: sticky; top: 0; z-index: 1; height: 1.6rem; margin: 0 -1.2rem; touch-action: none; cursor: grab; }
 .puxador::before { content: ""; position: absolute; top: 0.45rem; left: calc(50% - 1.1rem); width: 2.2rem; height: 0.3rem; border-radius: 1rem; background: var(--texto-3); opacity: 0.6; }
@@ -281,6 +287,7 @@ dialog::backdrop { background: transparent; }
 #caixa > h2 { margin-bottom: 0.45rem; }
 #caixa .lista { background: var(--cheio); border-radius: 1.1rem; padding: 0.1rem 1rem; margin-top: 0.8rem; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; }
 #caixa .campo, #caixa textarea { margin-top: 0.6rem; }
+#caixa .sons { height: clamp(7rem, calc(92dvh - 14rem - var(--teclado, 0px)), 52dvh); }           /* altura fixa: a janela nao pula enquanto a pessoa procura */
 #caixa .nota { margin-top: 0.8rem; }
 #caixa .fim { display: grid; gap: 0.55rem; margin-top: 1.2rem; }
 #caixa .fim .bt { min-height: 3.1rem; } #caixa .fim > :last-child { order: -1; }                /* a acao principal vem primeiro, perto do texto */
@@ -353,6 +360,6 @@ dialog::backdrop { background: transparent; }
 @media (prefers-contrast: more) {
   :root { --vidro: var(--solido); --vidro-grosso: var(--solido); --texto-2: #3a3a3c; --texto-3: #55555a; --linha: rgb(60 60 67 / 0.6); --contorno: rgb(0 0 0 / 0.55); --tom: #00428a; --perigo: #9c0012; --aviso: #6b3000; }
   .folha, .cenas, .papel-roteiro, .juntos { box-shadow: inset 0 0 0 1px var(--linha); }
-  input[type=text], input[type=password], select, textarea:not(#titulo-historia):not(#roteiro), .bt:not(.forte):not(.quieto) { box-shadow: inset 0 0 0 1px var(--linha); }
+  input[type=text], input[type=search], input[type=password], select, textarea:not(#titulo-historia):not(#roteiro), .bt:not(.forte):not(.quieto) { box-shadow: inset 0 0 0 1px var(--linha); }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --texto-2: #d8d8dc; --texto-3: #b0b0b6; --linha: rgb(235 235 245 / 0.55); --contorno: rgb(255 255 255 / 0.6); --tom: #8cc8ff; --perigo: #ffb3ae; --aviso: #ffd9a0; } }

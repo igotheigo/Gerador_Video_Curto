@@ -9,6 +9,7 @@ from .ferramentas import Erro
 from .legenda import agrupar
 from .midia import recorte_de
 from .roteiro import duracao_estimada
+from .som import parecido
 
 MUDANCA = "v1"                                  # troque quando mudar a montagem: refaz as cenas guardadas
 ANTES, ENTRE, DEPOIS, FINAL = 0.10, 0.16, 0.30, 0.9
@@ -75,7 +76,8 @@ def linha_do_tempo(lidas, pedidos, cache, sons=None):
                     elif tipo == "pose" and not ponta:
                         x["trocas"].append(at)
                     elif tipo == "som" and sons is not None and valor not in sons:
-                        avisos.append(f"Cena {n + 1}: não existe um som chamado “{valor}”.")
+                        quase = parecido(valor, sons)
+                        avisos.append(f"Cena {n + 1}: não existe um som chamado “{valor}”." + (f" Quis dizer “{quase}”?" if quase else ""))
                     elif tipo == "som":
                         x["efeitos"].append((valor, round(inicio + at, 4)))
                 g += m

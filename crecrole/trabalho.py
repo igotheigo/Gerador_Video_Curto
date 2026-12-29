@@ -50,7 +50,7 @@ def video(formato, hid):
     todos = [p for itens in pedidos for p, _ in itens]
     if any(not voz.pronta(cache / "voz", p) for p in todos):
         num_filho(voz.gerar, cache / "voz", todos)
-    tempos, dur, avisos = plano.linha_do_tempo(lidas, pedidos, cache / "voz", som.sons())
+    tempos, dur, avisos = plano.linha_do_tempo(lidas, pedidos, cache / "voz", som.sons(apelidos=True))
     for n, x in enumerate(tempos, 1):
         if x["nota"] < voz.NOTA_MINIMA:
             avisos.append(f"Cena {n}: a gravação parece dizer outra coisa. Confira se é o áudio certo.")
@@ -69,7 +69,7 @@ def video(formato, hid):
     clipes = [(raiz / "midia" / c["clipe"]["arq"], x["ini"], min(x["dur"], c["clipe"]["dur"]), c["ajustes"]["inicio"])
               for c, x in zip(h["cenas"], tempos)
               if banco.tipo_de(c) == "clipe" and c["clipe"] and c["clipe"]["audio"] and c["ajustes"]["som_clipe"]]
-    achados = som.sons()
+    achados = som.sons(apelidos=True)
     musica = MUSICAS / h["musica"]["arq"] if h["musica"].get("arq") else None
     if musica and not musica.exists():
         avisos.append("A música escolhida foi apagada; o vídeo saiu sem música.")

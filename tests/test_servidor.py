@@ -170,12 +170,15 @@ def test_distribuir(c):
 
 def test_sons_e_musicas(c):
     r = c.post("/api/sons?nome=Trovão Forte", files={"arquivo": ("x.wav", wav())}).json()
-    assert {"nome": "trovão forte", "basico": False, "tira": True} in r and {"nome": "coração", "basico": True, "tira": False} in r
+    assert r[0] == {"nome": "trovão forte", "basico": False, "tira": True, "grupo": "Enviados", "toca": "", "seg": None, "tambem": []}      # os enviados vem primeiro
+    assert {"nome": "coração", "basico": True, "tira": False, "grupo": "Narrativa", "toca": "Três batidas de coração", "seg": 2.7, "tambem": []} in r
+    assert next(x for x in r if x["nome"] == "uivo")["tambem"] == ["lobo"]
     assert c.get("/api/sons/trovão forte/ouvir").status_code == 200
-    h = nova(c, "Um dois. [som: trovao forte] [som: coração] [som: nada]")
+    h = nova(c, "Um dois. [som: trovao forte] [som: coração] [som: lobo] [som: nada] [som: corujas]")
     c.post(f"/api/historias/{h['id']}/gerar", json={"tipo": "previa"})
     esperar(c, h, "previa")
-    assert c.get(f"/api/historias/{h['id']}").json()["saidas"]["previa"]["avisos"] == ["Cena 1: não existe um som chamado “nada”."]
+    assert c.get(f"/api/historias/{h['id']}").json()["saidas"]["previa"]["avisos"] == [
+        "Cena 1: não existe um som chamado “nada”.", "Cena 1: não existe um som chamado “corujas”. Quis dizer “coruja”?"]
     assert "trovão forte" not in [s["nome"] for s in c.request("DELETE", "/api/sons/trovão forte").json()]
     assert c.request("DELETE", "/api/sons/flecha").status_code == 400
     m = c.post("/api/musicas", files={"arquivo": ("Baião.wav", wav(3))}).json()

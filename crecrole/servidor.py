@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import banco, contas, midia, plano, postagem, som, voz
-from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, SONS_BASICOS, VERSAO, criar_pastas
+from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
 from .legenda import CORES
@@ -670,8 +670,7 @@ def pode_tirar(quem, dono):
 
 @app.get("/api/sons")
 def lista_de_sons(quem: dict = Depends(eu)):
-    return [{"nome": som.rotulo(n, p), "basico": p.parent == SONS_BASICOS, "tira": p.parent != SONS_BASICOS and pode_tirar(quem, contas.dono_do_som(n))}
-            for n, p in sorted(som.sons().items())]
+    return [{**s, "tira": not s["basico"] and pode_tirar(quem, contas.dono_do_som(s["nome"]))} for s in som.lista()]
 
 
 @app.post("/api/sons")

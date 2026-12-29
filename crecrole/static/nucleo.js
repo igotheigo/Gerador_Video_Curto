@@ -131,6 +131,12 @@ function fecharJanela(valor, vel = 0) {
   if (eu.d.open) eu.d.close();
   eu.mola.ir(0, { resp: 0.3, vel, fim: () => { if (J === eu) { J = null; eu.d.classList.remove('saindo'); pintar(eu.d, ''); } eu.decidir?.(null); eu.decidir = null; } });
 }
+/* o teclado do celular cobre a parte de baixo da tela: a janela sobe com ele, para o que se procura continuar a vista */
+const vista = window.visualViewport;
+if (vista) vista.onresize = vista.onscroll = () => {
+  const t = vista.scale > 1.01 ? 0 : innerHeight - vista.height - vista.offsetTop;
+  document.documentElement.style.setProperty('--teclado', `${t > 80 ? Math.round(t) : 0}px`);
+};
 /** Caixa de dialogo. Devolve o valor do botao tocado (ou null se fechou). aoAbrir recebe a caixa e a funcao que fecha. */
 export function caixa(conteudo, aoAbrir, presa = false) {
   const d = $('#caixa');

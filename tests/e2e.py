@@ -211,7 +211,25 @@ def principal():
             g.keyboard.type("Guarda: Abra o portão!")
             g.get_by_role("button", name="Som").tap()
             foto("escolher-som")
-            g.locator("#caixa li", has_text="flecha").get_by_role("button", name="Usar").tap()
+            busca, linhas = g.get_by_label("Procurar um som"), g.locator("#caixa li[data-i]:visible")
+            assert linhas.count() >= 160
+            g.wait_for_timeout(700)
+            alto = g.locator("#caixa").bounding_box()["y"]
+            busca.fill("lobo")                                                       # acha pelo apelido
+            expect(linhas).to_have_count(1)
+            expect(linhas).to_contain_text("uivo")
+            busca.fill("PEDRA eco")                                                  # e pela descricao, em qualquer ordem
+            expect(linhas).to_have_text(re.compile("passos na pedra"))
+            busca.fill("helicóptero")
+            expect(g.locator("#caixa .nada")).to_be_visible()
+            busca.fill("")
+            g.get_by_label("Grupo").select_option("Fogo")
+            expect(linhas).to_have_count(5)
+            g.get_by_label("Grupo").select_option("")
+            busca.fill("flecha")
+            assert abs(g.locator("#caixa").bounding_box()["y"] - alto) < 1             # a janela nao pula enquanto a pessoa procura
+            foto("procurar-som")
+            g.get_by_role("button", name="Usar flecha", exact=True).tap()
             g.get_by_role("button", name="Continuar a cena").tap()
             g.keyboard.type("E ela fugiu correndo.")
             g.keyboard.press("Enter")
@@ -296,7 +314,7 @@ def principal():
             with g.expect_file_chooser() as fc:
                 g.get_by_role("button", name="Enviar som").tap()
             fc.value.set_files(porta_som)
-            expect(g.locator("#s-sons li", has_text="porta batendo")).to_be_visible(timeout=10000)
+            expect(g.locator("#s-sons li", has_text="porta batendo").first).to_be_visible(timeout=10000)
             g.locator(".cores label").nth(1).tap()
             expect(g.locator(".cores input").nth(1)).to_be_checked()
             g.locator("#s-legenda").scroll_into_view_if_needed()

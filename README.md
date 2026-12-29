@@ -31,6 +31,28 @@ Guarda: Abra o portão, forasteiro! [som: trombeta]
 
 Tremor e som no **fim** da linha valem desde o começo da cena; no **meio**, a partir daquela palavra.
 
+## Efeitos sonoros
+
+São 160, todos livres para vídeo que dá dinheiro. No Roteiro, o botão **Som** procura, toca e escreve a marcação; em
+**Voz e som** dá para enviar os seus. Acento e maiúscula não importam, e apelidos comuns também valem (`[som: lobo]` toca o uivo).
+Se o nome não existir, o vídeo sai sem ele e o aviso sugere o mais parecido.
+
+| Grupo | Sons |
+|---|---|
+| Aves | asas, asas grandes, bicadas, coruja, filhotes, galinha, galo, gavião, gralha, passarinhos, pato, pomba, revoada |
+| Bichos | abelhas, bode, boi, burro, cachorro, cascavel, cobra, galope, gato, grilos, monstro, morcegos, mosca, ovelha, rato, rosnado, rugido, sapo, uivo |
+| Gente | assobio, bebê, choro, espanto, espirro, grito, mastigando, multidão, ofegante, palmas, risada, risada malvada, risadas, ronco, suspiro, sussurros, torcida, tosse, vaia |
+| Passos | arrastando, passos, passos correndo, passos de gigante, passos na água, passos na lama, passos na madeira, passos na pedra, passos nas folhas |
+| Batalha | arco, armadura, berrante, chicote, escudo, espada, espada saindo, espadas, faca, flecha, flecha passando, flechada, golpe no ar, grito de guerra, impacto, marcha, queda, rufar de tambor, soco, tambor de guerra, trombeta |
+| Casa e objetos | batida na porta, baú, bigorna, brinde, carroça, cavando, chave, chaves, corrente, machado, madeira quebrando, martelo, moedas, panela, pano, papel, papel amassando, papel rasgando, porta abrindo, porta batendo, portão, pote quebrando, rangido, serrote, sineta, sino, sinos, uma batida, vidro quebrando |
+| Natureza | árvore caindo, desmoronamento, folhas, galho quebrando, pedra arrastando, pedras, tempestade, terremoto, trovão, trovão longe, vento, vento forte |
+| Água | água caindo, bebendo, bolhas, chuva, fervendo, goteira, mergulho, rio |
+| Fogo | acendendo, explosão, fogueira, labareda, pavio |
+| Narrativa | brilho, coração, derrota, descoberta, engraçado, escorregão, lembrança, magia, mistério, passagem, sorrateiro, subida, suspense, susto, tensão, tique-taque, triste, virada, vitória, zumbido |
+| Música curta | flauta, sanfona, triângulo, viola, zabumba |
+
+O que cada um toca está em [`crecrole/sons.json`](crecrole/sons.json); de onde veio, em [`extras/CREDITOS-SONS.md`](extras/CREDITOS-SONS.md).
+
 ## Instalar ou atualizar na VM
 
 Cole no terminal o conteúdo de [`instalacao/crecrole-bloco.txt`](instalacao/crecrole-bloco.txt). Ele baixa a versão
@@ -79,7 +101,7 @@ a página não usa https.
 para ganhar dinheiro (resposta de um moderador do fórum dela, junho de 2026). Por isso o padrão são as vozes do servidor.
 
 Os três modelos (126, 279 e 170 MB) são baixados na instalação ou no primeiro uso e ficam em `dados/modelos`.
-Os efeitos sonoros básicos são sintetizados por [`extras/gerar_sons.py`](extras/gerar_sons.py).
+Os efeitos sonoros vêm de gravações CC0 (domínio público) e de síntese nossa: [`extras/sons`](extras/sons) monta todos de novo.
 
 ## Mexer no código
 
