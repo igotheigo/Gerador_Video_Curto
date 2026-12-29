@@ -194,7 +194,8 @@ def _casar_trecho(antigas, novas, velhas, atuais, saida):
     if n == m == 1:
         saida[atuais[0]] = velhas[0]               # uma linha reescrita no mesmo lugar continua a mesma cena
         return
-    nota = [[_parecida(antigas[i], novas[j]) for j in atuais] for i in velhas]
+    faixa = max(n, m) if n * m <= 6400 else max(12, 3200 // max(n, m))      # texto longo todo trocado: so compara com quem esta por perto
+    nota = [[_parecida(antigas[i], novas[j]) if abs(a * m - b * n) <= faixa * max(n, m) else 0.0 for b, j in enumerate(atuais)] for a, i in enumerate(velhas)]
     melhor = [[0.0] * (m + 1) for _ in range(n + 1)]
     for i in range(1, n + 1):
         for j in range(1, m + 1):

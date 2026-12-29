@@ -35,6 +35,7 @@ export async function sairDaHistoria() {
   clearTimeout(relogio);
   Object.assign(H, { d: null, aba: null, cena: null });
   $('#abas').hidden = true;
+  if (app) delete app.dataset.tela;
 }
 
 const limparTela = () => Promise.allSettled(H.aoSair.splice(0).map((f) => f()));
@@ -42,6 +43,7 @@ const limparTela = () => Promise.allSettled(H.aoSair.splice(0).map((f) => f()));
 function desenhar() {
   const { d, aba, cena } = H, n = cena ? d.cenas.findIndex((c) => c.id === cena) + 1 : 0;
   document.title = `${d.titulo} | Crecrole`;
+  app.dataset.tela = d.tela;                                // as proporcoes da pagina seguem a do video
   pintar(app, html`<header class="alto com-abas"><a class="bt quieto volta" href="${cena ? `#/h/${d.id}/cenas` : '#/'}">${icone('volta')}${cena ? 'Cenas' : 'Histórias'}</a>
       <span class="nome">${n ? `Cena ${n} de ${d.cenas.length}` : d.titulo}</span><span>${cena ? '' : html`<button class="bt quieto redondo" id="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">${icone('opcoes')}</button>`}</span></header>
     <div class="corpo ${cena ? '' : 'dupla'}" data-aba="${aba}"><div>${cena ? '' : html`<textarea id="titulo-historia" rows="1" aria-label="Título da história" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="done">${d.titulo}</textarea>`}
@@ -53,7 +55,7 @@ function desenhar() {
     t.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); t.blur(); } };
     const altura = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
     if (!CSS.supports('field-sizing', 'content')) { t.oninput = altura; altura(); }
-    $('#mais').onclick = (e) => menu(e.currentTarget, [{ nome: 'Mudar título', icone: 'roteiro', fazer: () => { scrollTo(0, 0); t.focus(); t.select(); } }, { nome: 'Apagar história', icone: 'lixo', perigo: true, fazer: apagar }]);
+    $('#mais').onclick = (e) => menu(e.currentTarget, [{ nome: 'Mudar título', icone: 'roteiro', fazer: () => { scrollTo(0, 0); t.focus(); t.select(); } }, { nome: d.tela === 'horizontal' ? 'Mudar para vertical' : 'Mudar para horizontal', icone: 'virar', fazer: () => virar(d.tela === 'horizontal' ? 'vertical' : 'horizontal') }, { nome: 'Apagar história', icone: 'lixo', perigo: true, fazer: apagar }]);
   }
   const tela = $('#tela');
   if (cena) telaCena(tela, cena);
@@ -76,6 +78,21 @@ function abas() {
   }
   $$('a', el).forEach((a) => (a.dataset.aba === aba ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   trilho(el, { itens: () => $$('a', el), atual: () => $('[aria-current]', el), escolher: (a) => { location.hash = a.hash; } });
+}
+
+/** Troca o formato da historia. Nada se perde: as imagens ficam, e Desfazer devolve tudo, ate o lugar da legenda. */
+async function virar(tela) {
+  const { id, tela: antes, legenda } = H.d;
+  const temImagem = H.d.cenas.some((c) => c.imagens.length || c.clipe || c.fundo);
+  const por = (corpo) => tentar(async () => {
+    if (H.d?.id !== id) return;
+    await limparTela();                                      // guarda o roteiro que ainda estava so na tela
+    try { await mudar(corpo); } finally { if (H.d?.id === id && !H.cena) desenhar(); }
+    return true;
+  });
+  if (!await por({ tela })) return;
+  recado(`A história agora é ${tela}.${!temImagem ? '' : tela === 'horizontal' ? ' Imagens em pé vão aparecer cortadas.' : ' Imagens deitadas vão aparecer cortadas.'}`, false,
+    { nome: 'Desfazer', fazer: () => por({ tela: antes, legenda: { posicao: legenda.posicao } }) });
 }
 
 async function apagar() {

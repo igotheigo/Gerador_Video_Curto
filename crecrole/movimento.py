@@ -45,15 +45,15 @@ def escolher_camera(mov, indice, larga):
     return ("aproxima", "afasta")[indice % 2]
 
 
-def tremor(t, tremores, w, semente=0):
-    """Deslocamento e giro da camera: (dx, dy, graus). tremores = [(inicio, forca, some)]."""
+def tremor(t, tremores, lado, semente=0):
+    """Deslocamento e giro da camera: (dx, dy, graus). tremores = [(inicio, forca, some)]; lado = o menor lado da tela."""
     dx = dy = giro = 0.0
     for inicio, forca, some in tremores:
         if t < inicio:
             continue
         d = t - inicio
         env = 1.5 * math.exp(-d / 0.42) if some else min(1.0, 0.35 + d / 0.2)
-        a = 0.0105 * w * forca * env
+        a = 0.0105 * lado * forca * env
         f = semente * 1.7 + inicio
         dx += a * (0.62 * math.sin(2 * math.pi * 8.7 * t + f) + 0.38 * math.sin(2 * math.pi * 13.1 * t + 2.1 * f + 1))
         dy += a * (0.62 * math.sin(2 * math.pi * 7.7 * t + 1.3 * f + 2) + 0.38 * math.sin(2 * math.pi * 12.1 * t + f))
@@ -66,8 +66,8 @@ def folga_tremor(tremores, w, h):
     if not tremores:
         return 1.0
     f = sum(forca * (1.5 if some else 1.0) for _, forca, some in tremores)
-    desloca = 0.0105 * w * f + math.sin(math.radians(0.42 * f)) * h / 2
-    return 1 + 2 * desloca / w
+    desloca = 0.0105 * min(w, h) * f + math.sin(math.radians(0.42 * f)) * max(w, h) / 2
+    return 1 + 2 * desloca / min(w, h)
 
 
 def personagem(mov, t, dur):

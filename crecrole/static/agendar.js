@@ -60,7 +60,9 @@ function desenhar(el) {
         <button class="bt menor" data-copiar>Copiar texto sem hashtag</button><a class="bt menor quieto" href="${lembrete(e)}" target="_blank" rel="noopener noreferrer">Criar lembrete</a></div>` : ''}
       ${e.redes.some((r) => r.estado === 'erro' || r.estado === 'incerto') && e.quando * 1000 > Date.now() ? html`<div class="linha kwai"><button class="bt menor papel" data-denovo>Tentar de novo</button></div>` : ''}
       ${e.redes.some((r) => r.rede === 'facebook' && r.estado === 'postado') && e.ia ? html`<p class="leve mini kwai">No Facebook, abra a postagem e ligue o rótulo de IA. O Buffer não faz isso.</p>` : ''}</article>`) || ''}
-    ${lista ? pronto ? html`<button class="bt ${lista.some(vivo) ? '' : 'papel'}" id="agendar">${icone('relogio')}Agendar postagem</button>`
+    ${lista && d.tela === 'horizontal' ? html`<p class="leve">Vídeo horizontal vai pelo YouTube Studio: o Buffer só publica Shorts. ${pronto ? 'Baixe o vídeo final aqui em cima e envie por lá, já com a data, se quiser. Marque que não é para crianças.' : 'Primeiro, gere o vídeo final.'}</p>
+      <a class="bt ${pronto ? 'papel' : ''}" href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer">Abrir o YouTube Studio</a>`
+      : lista ? pronto ? html`<button class="bt ${lista.some(vivo) ? '' : 'papel'}" id="agendar">${icone('relogio')}Agendar postagem</button>`
       : html`<p class="leve">${d.saidas.final ? 'Você mudou a história. Gere o vídeo final de novo para agendar.' : 'Gere o vídeo final para agendar nas redes.'}</p>` : ''}`);
   if ($('#agendar', el)) $('#agendar', el).onclick = () => tentar(() => janela(el));
   $$('[data-envio]', el).forEach((a) => {

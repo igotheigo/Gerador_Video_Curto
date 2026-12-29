@@ -271,6 +271,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .tela p { padding: 1.6rem; text-align: center; }
 .barra { height: 0.4rem; border-radius: 1rem; background: var(--cheio-2); overflow: hidden; }
 .barra i { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--tinta); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform 0.6s var(--mola); }
+/* historia horizontal: a tela, o palco e as miniaturas deitam junto com o video */
+[data-tela=horizontal] :is(.tela, .palco) { width: 100%; aspect-ratio: 16 / 9; border-radius: 1.1rem; }
+[data-tela=horizontal] .quadro { aspect-ratio: 16 / 9; } [data-tela=horizontal] .poses .quadro { aspect-ratio: 4 / 3; } [data-tela=horizontal] .poses li { width: 7.4rem; }
+[data-tela=horizontal] .cenas a { grid-template-columns: 1.7rem 5.4rem minmax(0, 1fr) 0.6rem; } [data-tela=horizontal] .cenas li + li a::before { left: 9.6rem; }
+#caixa .telas { margin-top: 0.9rem; background: var(--cheio); border-radius: 1.1rem; padding: 0.1rem 1rem; }
 .saltos { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.3rem; margin-inline: -0.3rem; scrollbar-width: none; }
 .saltos button { flex: none; min-width: 2.75rem; min-height: 2.75rem; border: 0; background: var(--cheio); border-radius: 99rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; transition: transform 0.5s var(--mola), background-color 0.2s, color 0.2s; }
 .saltos button:active { transform: scale(0.92); transition-duration: 0.08s; }
@@ -355,11 +360,13 @@ dialog::backdrop { background: transparent; }
   /* as abas sobem para dentro da barra: vidro nao fica sobre vidro, entao aqui elas sao de fundo liso */
   #abas { top: calc(0.4rem + var(--cima)); bottom: auto; width: max-content; padding: 0.16rem; background: var(--cheio); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }
   #abas > .pilula { top: 0.16rem; bottom: 0.16rem; background: var(--bolha); box-shadow: 0 1px 4px rgb(0 0 0 / 0.14); }
-  #abas a { padding: 0.42rem 1.3rem; font-size: 0.9375rem; letter-spacing: 0; } #abas .icone { display: none; } #abas a[aria-current=page] { color: var(--texto); }
+  #abas a { padding: 0.42rem 1.3rem; font-size: 0.9375rem; letter-spacing: 0; white-space: nowrap; } #abas .icone { display: none; } #abas a[aria-current=page] { color: var(--texto); }
   #abas a.so-celular { display: none; }
   .alto.com-abas .nome { visibility: hidden; }
   .editor { grid-template-columns: 19rem minmax(0, 1fr); gap: 2.2rem; }
   .palco { width: min(100%, 62dvh * 9 / 16); }
+  [data-tela=horizontal] .corpo.dupla { grid-template-columns: minmax(0, 1fr) 27rem; }
+  [data-tela=horizontal] .editor { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } [data-tela=horizontal] .palco { width: 100%; }
 }
 @media (max-width: 61.99rem) { .corpo.dupla:not([data-aba=video]) .painel-video { display: none; } }
 @media (hover: hover) { .bt:hover { background: var(--cheio-2); } .bt.forte:hover { background: color-mix(in srgb, var(--tinta) 90%, #000000); } .bt.papel:hover { background: color-mix(in srgb, var(--tom) 20%, transparent); } .bt.quieto:hover { background: var(--cheio); } .bt.perigo:hover { background: var(--perigo-fundo); } .cenas a:hover { background: var(--cheio); } }

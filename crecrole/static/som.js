@@ -121,7 +121,7 @@ function legenda() {
   pintar(el, html`<h2>Legenda</h2><div class="folha pilha"><label class="marca"><input type="checkbox" id="ligada" ${g.ligada ? cru('checked') : ''}>Mostrar legenda no vídeo</label>
     ${g.ligada ? html`<div class="amostra-legenda" aria-hidden="true"><div>${T('rasgou')} <span style="color:${cor}">${T('a lona')}</span></div></div>
       <fieldset class="cores"><legend class="so-leitor">Cor da palavra falada</legend>${Object.entries(dados.cores).map(([n, c]) => html`<label><input type="radio" name="cor" value="${n}" ${n === g.cor ? cru('checked') : ''}><i style="background:${c}"></i><span class="so-leitor">${NOMES_COR[n]}</span></label>`)}</fieldset>
-      <label class="campo"><span>Lugar</span><select id="posicao"><option value="meio" ${g.posicao === 'meio' ? cru('selected') : ''}>No meio, livre dos botões</option><option value="baixo" ${g.posicao === 'baixo' ? cru('selected') : ''}>Embaixo, os botões das redes podem cobrir</option></select></label>
+      <label class="campo"><span>Lugar</span><select id="posicao"><option value="meio" ${g.posicao === 'meio' ? cru('selected') : ''}>${H.d.tela === 'horizontal' ? 'No meio, por cima da imagem' : 'No meio, livre dos botões'}</option><option value="baixo" ${g.posicao === 'baixo' ? cru('selected') : ''}>${H.d.tela === 'horizontal' ? 'Embaixo, o melhor para o YouTube' : 'Embaixo, os botões das redes podem cobrir'}</option></select></label>
       <label class="marca"><input type="checkbox" id="maiusculas" ${g.maiusculas ? cru('checked') : ''}>Tudo em maiúsculas</label>` : ''}</div>`);
   const muda = (x) => tentar(async () => { await mudar({ legenda: x }); legenda(); });
   $('#ligada').onchange = (e) => muda({ ligada: e.target.checked });

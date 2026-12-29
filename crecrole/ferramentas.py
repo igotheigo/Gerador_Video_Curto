@@ -85,7 +85,8 @@ def gravar_wav(caminho, x, taxa=TAXA_SOM):
         w.setnchannels(canais)
         w.setsampwidth(2)
         w.setframerate(taxa)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+        for i in range(0, len(x), 60 * taxa):                 # um minuto por vez: video longo nao dobra a memoria
+            w.writeframes((np.clip(x[i:i + 60 * taxa], -1, 1) * 32767).astype("<i2").tobytes())
 
 
 def ler_wav(caminho):

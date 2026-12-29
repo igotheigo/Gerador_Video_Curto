@@ -1,7 +1,7 @@
 // Painel do video: previa, video final, andamento e download.
-import { $, $$, api, base, html, icone, mb, pintar, segundos, tentar } from './nucleo.js';
+import { $, $$, api, base, duracao, html, icone, mb, pintar, tentar } from './nucleo.js';
 import { H, vigiar } from './historia.js';
-import { trilho } from './mola.js';
+import { quieto, trilho } from './mola.js';
 import { painelEnvios } from './agendar.js';
 import { linhaDaConferencia, refazerConferencia } from './conferencia.js';
 
@@ -34,13 +34,13 @@ export function painelVideo(el) {
       <button class="bt ${final?.atual ? '' : 'forte'}" data-gerar="final" ${faltam.length || !d.cenas.length ? 'disabled' : ''}>Gerar vídeo final</button>
       ${final && !final.atual ? baixar(d, final) : ''}</div>
     ${faltam.length ? html`<p class="leve mini">Para o vídeo final, complete ${faltam.length === 1 ? 'a cena' : 'as cenas'} ${lista(faltam)}.</p>` : ''}
-    ${s && s.dur < d.minimo ? html`<p class="nota">Este vídeo tem ${segundos(s.dur)}. O TikTok só paga por vídeos com mais de 1 minuto.</p>` : ''}
+    ${s && s.dur < d.minimo ? html`<p class="nota">Este vídeo tem ${duracao(s.dur)}. ${d.tela === 'horizontal' ? 'O YouTube só deixa pôr anúncio no meio a partir de 8 minutos.' : 'O TikTok só paga por vídeos com mais de 1 minuto.'}</p>` : ''}
     <section id="envios" class="pilha"></section>`);
   el.dataset.chave = chave;
   if (antigo) $('.tela', el).replaceWith(antigo);
   const v = $('video', el);
   $$('[data-ir]', el).forEach((b) => { b.onclick = () => { v.currentTime = +b.dataset.ir + 0.02; v.play().catch(() => {}); }; });
-  if (v) { v.ontimeupdate = () => { let k = 0; s.inicios.forEach((t, i) => { if (v.currentTime >= t) k = i; }); $$('[data-ir]', el).forEach((b, i) => b.setAttribute('aria-current', i === k)); }; }
+  if (v) { v.ontimeupdate = () => { let k = 0; s.inicios.forEach((t, i) => { if (v.currentTime >= t) k = i; }); if (k !== v.cena) { v.cena = k; $$('[data-ir]', el).forEach((b, i) => { b.setAttribute('aria-current', i === k); if (i === k) mostrarBotao(b); }); } }; }
   $$('[data-ver]', el).forEach((b) => { b.onclick = () => { qualVer[d.id] = b.dataset.ver; painelVideo(el); }; });
   $$('[data-gerar]', el).forEach((b) => { b.onclick = () => tentar(async () => {
     qualVer[d.id] = null;
@@ -58,6 +58,8 @@ export function painelVideo(el) {
   painelEnvios($('#envios', el));
 }
 const baixar = (d, f) => html`<a class="bt ${f.atual ? 'forte' : ''}" href="${base}historias/${d.id}/final.mp4?baixar=1" download>${icone('baixa')}Baixar vídeo final, ${mb(f.mb)}</a>`;
+/** A fila de cenas acompanha o video, sem mexer na rolagem da pagina. */
+const mostrarBotao = (b) => { const f = b.parentElement, x = b.offsetLeft - f.offsetLeft; if (x < f.scrollLeft || x + b.offsetWidth > f.scrollLeft + f.clientWidth) f.scrollTo({ left: x - f.clientWidth / 3, behavior: quieto.matches ? 'auto' : 'smooth' }); };
 const lista = (ns) => { const x = ns.slice(0, 8), fim = ns.length > 8 ? ` e mais ${ns.length - 8}` : ''; return fim ? x.join(', ') + fim : x.length > 1 ? `${x.slice(0, -1).join(', ')} e ${x.at(-1)}` : `${x[0]}`; };
 
 /** So a barra: chamado a cada segundo sem mexer no resto do painel. */

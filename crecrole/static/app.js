@@ -44,7 +44,8 @@ function falhou(e, denovo = rota) {
   $('#denovo').onclick = denovo;
 }
 
-function situacao(h) {
+const situacao = (h) => `${h.tela === 'horizontal' ? 'Horizontal. ' : ''}${andar(h)}`;
+function andar(h) {
   const t = h.trabalhos[0];
   if (t) return t.estado === 'espera' ? 'Na fila' : `${t.etapa}…`;
   if (!h.cenas) return 'Sem roteiro ainda';
@@ -69,16 +70,20 @@ async function historias() {
 }
 
 async function nova() {
+  let tela = 'vertical';
   const titulo = await caixa(html`<h2>Nova história</h2><label class="campo"><span>Título</span>
     <input type="text" id="titulo" maxlength="80" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"></label>
+    <fieldset class="opcoes telas"><legend class="so-leitor">Formato do vídeo</legend>
+      <label><b>Vertical</b><span>Vídeo curto, para TikTok, Shorts, Reels e Kwai.</span><input type="radio" name="tela" value="vertical" checked></label>
+      <label><b>Horizontal</b><span>Vídeo longo, de 8 minutos ou mais, para o YouTube.</span><input type="radio" name="tela" value="horizontal"></label></fieldset>
     <div class="fim"><button class="bt" data-valor="">Cancelar</button><button class="bt forte" id="criar">Criar história</button></div>`, (d, fechar) => {
-    const i = $('#titulo', d), fim = () => fechar(i.value.trim() || 'Sem título');
+    const i = $('#titulo', d), fim = () => { tela = $('[name=tela]:checked', d).value; fechar(i.value.trim() || 'Sem título'); };
     i.focus();
     i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); fim(); } };
     $('#criar', d).onclick = fim;
   });
   if (!titulo) return;
-  const h = await tentar(() => api('historias', { metodo: 'POST', corpo: { titulo } }));
+  const h = await tentar(() => api('historias', { metodo: 'POST', corpo: { titulo, tela } }));
   if (h) location.hash = `#/h/${h.id}/roteiro`;
 }
 

@@ -3,7 +3,8 @@ import { $, $$, api, caixa, html, icone, pintar, recado, tentar } from './nucleo
 import { H, mudar, vigiar } from './historia.js';
 import { irParaLinha } from './roteiro.js';
 
-let aberta = null, fechar = null;               // a janela da conferencia, enquanto estiver na tela
+const MAXIMO = 6;                               // lugares por ponto: um video longo pode ter dezenas
+let aberta = null, fechar = null, todos = new Set();               // a janela da conferencia, enquanto estiver na tela
 const nivel = (qual) => H.d.conferencia.itens.filter((x) => x.nivel === qual);
 const medindo = () => H.d.trabalhos.filter((t) => t.tipo === 'medida').at(-1);
 const ativo = (t) => t && (t.estado === 'espera' || t.estado === 'fazendo');
@@ -19,6 +20,7 @@ export function linhaDaConferencia(el) {
 }
 
 function abrir() {
+  todos = new Set();
   caixa(html`<h2>Conferência</h2><p class="leve mini medindo" role="status"></p><div class="lista conferir"></div><div class="fim"><button class="bt" data-valor="">Fechar</button></div>`, (d, f) => {
     aberta = d;
     fechar = f;
@@ -47,8 +49,8 @@ function tempos() {
 }
 
 const ponto = (x, i) => html`<div class="ponto"><b>${x.titulo}</b>${x.texto ? html`<p>${x.texto}</p>` : ''}
-  ${x.onde.length ? html`<ul class="lugares">${x.onde.map((o) => html`<li><button data-ir="${x.ir}" data-cena="${o.id || ''}" data-linha="${o.linha || ''}"><b>${o.cena ? `Cena ${o.cena}` : `Linha ${o.linha}`}</b><span>${o.nota}</span>${icone('frente')}</button></li>`)}</ul>` : ''}
-  ${x.conserto === 'legenda' ? html`<button class="bt menor papel" data-legenda>Pôr a legenda no meio</button>` : x.onde.length ? '' : x.nivel === 'certo' ? '' : html`<button class="bt menor papel" data-ir="${x.ir}">${{ roteiro: 'Abrir o Roteiro', cenas: 'Abrir as Cenas', som: 'Abrir Voz e som' }[x.ir]}</button>`}</div>`;
+  ${x.onde.length ? html`<ul class="lugares">${(x.onde.length > MAXIMO + 1 && !todos.has(x.id) ? x.onde.slice(0, MAXIMO) : x.onde).map((o) => html`<li><button data-ir="${x.ir}" data-cena="${o.id || ''}" data-linha="${o.linha || ''}"><b>${o.cena ? `Cena ${o.cena}` : `Linha ${o.linha}`}</b><span>${o.nota}</span>${icone('frente')}</button></li>`)}${x.onde.length > MAXIMO + 1 && !todos.has(x.id) ? html`<li><button data-todos="${x.id}"><b>Mostrar os outros ${x.onde.length - MAXIMO}</b></button></li>` : ''}</ul>` : ''}
+  ${x.conserto === 'legenda' ? html`<button class="bt menor papel" data-legenda>${H.d.tela === 'horizontal' ? 'Pôr a legenda embaixo' : 'Pôr a legenda no meio'}</button>` : x.onde.length ? '' : x.nivel === 'certo' ? '' : html`<button class="bt menor papel" data-ir="${x.ir}">${{ roteiro: 'Abrir o Roteiro', cenas: 'Abrir as Cenas', som: 'Abrir Voz e som' }[x.ir]}</button>`}</div>`;
 
 function desenhar() {
   const el = $('.conferir', aberta), { d } = H, c = d.conferencia, rola = el.scrollTop, certosAbertos = $('details', el)?.open;
@@ -62,11 +64,12 @@ function desenhar() {
   el.scrollTop = rola;
   tempos();
   $$('[data-ir]', el).forEach((b) => { b.onclick = () => ir(b.dataset); });
+  $$('[data-todos]', el).forEach((b) => { b.onclick = () => { todos.add(b.dataset.todos); desenhar(); }; });
   const l = $('[data-legenda]', el);
   if (l) l.onclick = () => tentar(async () => {
-    const { ligada, posicao } = d.legenda, por = async (legenda) => { if (H.d?.id !== d.id) return; await mudar({ legenda }); if (H.aba === 'som') dispatchEvent(new Event('hashchange')); };
-    await por({ ligada: true, posicao: 'meio' });
-    recado('A legenda ficou ligada, no meio.', false, { nome: 'Desfazer', fazer: () => tentar(() => por({ ligada, posicao })) });
+    const { ligada, posicao } = d.legenda, lugar = d.tela === 'horizontal' ? 'baixo' : 'meio', por = async (legenda) => { if (H.d?.id !== d.id) return; await mudar({ legenda }); if (H.aba === 'som') dispatchEvent(new Event('hashchange')); };
+    await por({ ligada: true, posicao: lugar });
+    recado(lugar === 'meio' ? 'A legenda ficou ligada, no meio.' : 'A legenda foi para baixo.', false, { nome: 'Desfazer', fazer: () => tentar(() => por({ ligada, posicao })) });
   });
 }
 

@@ -45,6 +45,10 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Conferência: "arrume" é só para o que tira dinheiro, não funciona ou estraga a cena; o resto é "olhe". Ela aconselha e **nunca impede de gerar**. As regras vêm do checklist de retenção do Igor (documento `retencao/01` do projeto do Claude): se ele mudar, mude aqui. Regra nova pede teste em `tests/test_conferencia.py`, e a história boa de lá tem de continuar sem nenhum aviso.
 - A conferência imita o comportamento do programa (pose ignorada em `movimento.quando_trocar`, clipe que congela em `cena.Clipe`). Mudou lá? Mude aqui.
 - `roteiro.tempo_de_fala` foi calibrado com a voz do servidor. Trocou a voz padrão? Meça de novo.
+- **Formato:** `h["tela"]` é `vertical` ou `horizontal`; leia sempre por `banco.tela_de(h)`, porque história antiga não tem o campo, e o tamanho por `config.formato(qual, tela)`. Trocar é com `banco.mudar_tela`, que também muda o lugar da legenda. Regra nova na conferência olha os `LIMITES` da tela; os da horizontal são sugestão nossa, sem fonte.
+- Medida que não pode mudar com o formato (tremor, cartão de cena vazia) usa o lado menor, `min(w, h)`.
+- Vídeo longo não pode encher a memória: `som.py` mistura em blocos de 30 s, `voz.py` grava a cada 60 falas e `roteiro.py` só compara cenas próximas quando o texto é grande. Mexeu? Meça com 10 minutos ou mais.
+- Horizontal não passa pelo Buffer, que só publica Shorts: `postagem.py` recusa e a tela leva ao YouTube Studio.
 - Kwai é na mão, sem hashtag. No Facebook, o Buffer não tem o rótulo de IA.
 - O Igor usa TikTok, Instagram e YouTube, que ocupam as três vagas do Buffer grátis, e deixou o Facebook de lado (28/12/2026). O Facebook continua no código e só aparece na tela com uma Página ligada.
 - YouTube: título e categoria são obrigatórios no Buffer, só vai como Short de até 3 minutos, sem `<` nem `>`, marcado como "não é para crianças" e sem o rótulo de IA, porque as imagens são desenho. O título nasce vazio de propósito: o nome da história pode entregar o final.

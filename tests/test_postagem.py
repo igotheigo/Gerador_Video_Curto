@@ -258,6 +258,16 @@ def test_o_que_e_recusado_antes_de_enviar(c):
     assert marcar(c, pronta(c), ("kwai",), em=5, texto="", hashtags="")[0]["redes"][0]["estado"] == "mao"      # no Kwai e na mao: nao tem folga nem texto obrigatorio
 
 
+def test_horizontal_nao_vai_pelo_buffer(c):
+    h = pronta(c)
+    h2 = c.patch(f"/api/historias/{h['id']}", json={"tela": "horizontal"}).json()
+    s = DADOS / "historias" / h["id"] / "saida" / "final.json"
+    s.write_text(json.dumps({**json.loads(s.read_text()), "rev": h2["rev"]}))
+    for redes in (["tiktok"], ["youtube"], ["kwai"]):
+        assert "YouTube Studio" in marcar(c, h, redes, espera=400, titulo="A flecha")["erro"]
+    assert not BUFFER.posts
+
+
 def test_conta_com_problema(c):
     BUFFER.canais[0]["isDisconnected"] = True
     BUFFER.canais[1]["type"] = "profile"

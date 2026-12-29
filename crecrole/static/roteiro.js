@@ -1,5 +1,5 @@
 // Aba Roteiro: texto livre, uma linha por cena, guardado sozinho.
-import { $, $$, api, caixa, html, pintar, plural, recado, segundos, tentar } from './nucleo.js';
+import { $, $$, api, caixa, duracao, html, pintar, plural, recado, tentar } from './nucleo.js';
 import { listaDeSons } from './efeitos.js';
 import { quieto } from './mola.js';
 import { H, mudar } from './historia.js';
@@ -83,6 +83,7 @@ async function escolherSom() {
 
 function falta(d) {
   const n = Math.ceil(d.minimo - d.dur);
+  if (n >= 120) return `${d.medida ? 'Faltam' : 'Faltam uns'} ${duracao(n)}`;
   return n === 1 ? 'Falta 1 segundo' : `${d.medida ? 'Faltam' : 'Faltam uns'} ${n} segundos`;
 }
 
@@ -90,8 +91,8 @@ function contas() {
   const { d } = H, el = $('#contas');
   if (!el) return;
   const n = d.cenas.length;
-  pintar(el, html`${n ? html`<p class="conta" data-dur><b>${plural(n, 'cena', 'cenas')}</b><span>${d.medida ? 'Dura' : 'Cerca de'} <b>${segundos(d.dur)}</b></span></p>` : ''}
-    ${n && d.dur < d.minimo ? html`<p class="nota">${falta(d)} para passar de 1 minuto, o mínimo para o TikTok pagar pelo vídeo.</p>` : ''}
+  pintar(el, html`${n ? html`<p class="conta" data-dur><b>${plural(n, 'cena', 'cenas')}</b><span>${d.medida ? 'Dura' : 'Cerca de'} <b>${duracao(d.dur)}</b></span></p>` : ''}
+    ${n && d.dur < d.minimo ? html`<p class="nota">${falta(d)} para ${d.tela === 'horizontal' ? 'chegar a 8 minutos, o mínimo para o YouTube deixar pôr anúncio no meio.' : 'passar de 1 minuto, o mínimo para o TikTok pagar pelo vídeo.'}</p>` : ''}
     ${d.sugestoes.map((nome) => html`<div class="nota">“${nome}” é um personagem falando?<div class="linha">
       <button class="bt menor" data-sim="${nome}">É, criar personagem</button><button class="bt menor quieto" data-nao="${nome}">Não, é narração</button></div></div>`)}
     ${d.avisos.map((a) => html`<p class="nota">${a.linha ? `Linha ${a.linha}. ` : ''}${a.texto}</p>`)}`);

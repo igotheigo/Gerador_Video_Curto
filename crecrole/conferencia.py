@@ -10,15 +10,18 @@ O que so uma pessoa sabe julgar vira pergunta, com o trecho da historia ao lado 
 import traceback
 
 from . import banco, plano, som, voz
-from .config import MINIMO_TIKTOK
+from .config import MINIMOS
 from .movimento import quando_trocar
 from .roteiro import letras, tempo_de_fala
 
-ABERTURA, ABERTURA_MAX = 3.2, 4.0            # segundos da primeira cena: alvo e limite
+ABERTURA, ABERTURA_MAX = 3.2, 4.0            # segundos da primeira cena: alvo e limite. So no video curto
 ALVO_MAX, SHORTS_MAX = 80, 180               # alvo do Igor (61 a 80 s) e o maximo do YouTube Shorts
-PARADA, MEXENDO = 4.05, 5.5                  # quanto uma imagem aguenta: camera parada e camera andando
 LENTO, CONGELA = 1.15, 1.6                   # clipe curto fica lento ate 1,6 vez; dai em diante congela (cena.Clipe)
-SONS, PAUSAS, TREMORES, FALA = (4, 7), 2, 2, 8
+# parada e mexendo = segundos que uma imagem aguenta, com a camera parada e andando
+# sons (de, ate), pausas e tremores = quantos cabem em 75 segundos. fala = palavras. comeco = onde a pessoa decide se fica
+# Os numeros do video longo sao sugestao nossa: o checklist do Igor foi feito para o curto
+LIMITES = {"vertical": {"parada": 4.05, "mexendo": 5.5, "sons": (4, 7), "pausas": 2, "tremores": 2, "fala": 8, "comeco": 10},
+           "horizontal": {"parada": 6, "mexendo": 10, "sons": (1, 7), "pausas": 2, "tremores": 2, "fala": 16, "comeco": 30}}
 FUNDO = -4                                   # dB: som de ambiente, feito para passar de uma cena para outra
 LARGURA_MIN = 720
 
@@ -61,6 +64,9 @@ def _chute(p, c):
 class _Historia:
     def __init__(self, h, r, lidas, cenas, dur, medida):
         self.h, self.r, self.lidas, self.cenas, self.dur, self.medida = h, r, lidas, cenas, dur, medida
+        self.deitada = banco.tela_de(h) == "horizontal"
+        self.minimo, self.limites = MINIMOS[banco.tela_de(h)], LIMITES[banco.tela_de(h)]
+        self.vezes = max(1.0, dur / 75) if self.deitada else 1.0        # no video longo, pausas e tremores crescem com a duracao
         self.palavras = sum(len(f["palavras"]) for c in lidas for f in c["falas"])
         self.sons = som.sons(apelidos=True)
         self.toques = []                     # [(inicio, fim, nome, cena, ficha)], so os sons que existem
@@ -84,12 +90,16 @@ def _item(id, nivel, titulo, texto="", onde=(), ir="roteiro", conserto=None):
 
 
 def seg(x, casas=1):
+    if x >= 120:
+        return f"{round(x) // 60} min" + (f" {round(x) % 60} s" if round(x) % 60 else "")
     return f"{x:.{casas}f}".replace(".", ",") + " s"
 
 
 # ---------------------------------------------------------------- roteiro e tempo
 
 def abertura(H):
+    if H.deitada:
+        return None
     d = H.cenas[0]["dur"]
     if d <= ABERTURA:
         return _item("abertura", "certo", f"A abertura dura {H.cerca()}{seg(d)}")
@@ -99,8 +109,14 @@ def abertura(H):
 
 def duracao(H):
     d, p = H.dur, f"{H.palavras} palavras"
-    if d < MINIMO_TIKTOK:
-        falta = MINIMO_TIKTOK - d
+    if H.deitada:
+        if d >= H.minimo:
+            return _item("duracao", "certo", f"O vídeo tem {H.cerca()}{seg(d)}, {p}: já aceita anúncio no meio")
+        falta = max(1, H.minimo - d)
+        return _item("duracao", "arrume", f"O vídeo tem {H.cerca()}{seg(d)}",
+                     f"O YouTube só deixa pôr anúncio no meio a partir de 8 minutos. Faltam {seg(falta, 0)}, umas {round(falta * 2.5 / 10 + 0.5) * 10} palavras.")
+    if d < H.minimo:
+        falta = H.minimo - d
         return _item("duracao", "arrume", f"O vídeo tem {H.cerca()}{seg(d)}",
                      f"O TikTok só paga acima de 1 minuto. Faltam {seg(max(1, falta), 0)}, umas {max(3, round(falta * 2.5))} palavras. Acrescente uma complicação, não uma descrição.")
     if d > SHORTS_MAX:
@@ -161,14 +177,14 @@ def parada(H):
         quantas = _imagens(c)
         cortes = [0.0, *quando_trocar(quantas or 1 + len(x["trocas"]), x["dur"], x["trocas"]), x["dur"]]
         maior = max(b - a for a, b in zip(cortes, cortes[1:]))
-        if quantas and a["camera"] == "parada" and maior > PARADA:
+        if quantas and a["camera"] == "parada" and maior > H.limites["parada"]:
             graves.append(H.aqui(n, f"{seg(maior)} sem nada mudar"))
-        elif maior > MEXENDO:
+        elif maior > H.limites["mexendo"]:
             leves.append(H.aqui(n, f"{seg(maior)} na mesma imagem"))
     if graves:
-        return _item("parada", "arrume", "Imagem parada por mais de 4 segundos", "Dê movimento à câmera, ponha outra imagem com [pose] ou divida a frase em duas cenas.", sorted(graves + leves, key=lambda o: o["cena"]), "cenas")
+        return _item("parada", "arrume", f"Imagem parada por mais de {int(H.limites['parada'])} segundos", "Dê movimento à câmera, ponha outra imagem com [pose] ou divida a frase em duas cenas.", sorted(graves + leves, key=lambda o: o["cena"]), "cenas")
     if leves:
-        return _item("parada", "olhe", "A mesma imagem por muito tempo", "Passou de 5,5 segundos. Outra imagem com [pose], ou duas cenas, segura melhor.", leves, "cenas")
+        return _item("parada", "olhe", "A mesma imagem por muito tempo", f"Passou de {seg(H.limites['mexendo']).replace(',0', '')}. Outra imagem com [pose], ou duas cenas, segura melhor.", leves, "cenas")
     return _item("parada", "certo", "Nenhuma imagem fica tempo demais na tela")
 
 
@@ -195,17 +211,19 @@ def tamanho(H):
         for f in ((c["clipe"],) if banco.tipo_de(c) == "clipe" else (*c["imagens"], c["fundo"])):
             if not f:
                 continue
-            algum, usa = True, min(f["w"], f["h"] * 9 / 16)
-            if f["w"] >= f["h"]:
-                onde.append(H.aqui(n, f"está deitada: só aparecem {round(100 * usa / f['w'])}% da largura"))
+            w, h = (f["h"], f["w"]) if H.deitada else (f["w"], f["h"])        # w = o lado menor da tela
+            algum, usa = True, min(w, h * 9 / 16)
+            if w >= h:
+                onde.append(H.aqui(n, f"está {'em pé' if f['h'] > f['w'] else 'quadrada' if f['h'] == f['w'] else 'deitada'}: só aparecem {round(100 * usa / w)}% da {'altura' if H.deitada else 'largura'}"))
             elif usa < LARGURA_MIN:
                 onde.append(H.aqui(n, f"é pequena ({f['w']} × {f['h']}) e pode sair borrada"))
             else:
                 continue
             break
     if onde:
-        return _item("tamanho", "olhe", "Imagem que não combina com a tela em pé", "O melhor é gerar em 9:16, com pelo menos 720 de largura.", onde, "cenas")
-    return _item("tamanho", "certo", "As imagens têm tamanho bom para a tela em pé") if algum else None
+        tela, proporcao, lado = ("horizontal", "16:9", "altura") if H.deitada else ("em pé", "9:16", "largura")
+        return _item("tamanho", "olhe", f"Imagem que não combina com a tela {tela}", f"O melhor é gerar em {proporcao}, com pelo menos 720 de {lado}.", onde, "cenas")
+    return _item("tamanho", "certo", f"As imagens têm tamanho bom para a tela {'horizontal' if H.deitada else 'em pé'}") if algum else None
 
 
 # ---------------------------------------------------------------- som
@@ -242,7 +260,7 @@ def som_que_passa(H):
 
 def quantos_sons(H):
     vezes = len({(n, nome) for _, _, nome, n, _ in H.toques})
-    menos, mais = (max(1, round(x * H.dur / 75)) for x in SONS)
+    menos, mais = (max(1, round(x * H.dur / 75)) for x in H.limites["sons"])
     diz = "1 som" if vezes == 1 else f"{vezes} sons" if vezes else "nenhum som"
     if menos <= vezes <= mais and any(n == 0 for *_, n, _ in H.toques):
         return _item("sons", "certo", f"São {diz}, e a abertura tem um" if vezes > 1 else f"A história tem {diz}, na abertura")
@@ -254,7 +272,8 @@ def quantos_sons(H):
 
 def musica(H):
     if H.h["musica"].get("arq"):
-        return _item("musica", "olhe", "A história tem música", "Se alguém reivindicar a música, o YouTube bloqueia Shorts com mais de 1 minuto. Na dúvida, publique sem.", ir="som")
+        return _item("musica", "olhe", "A história tem música", "Se alguém reivindicar a música, pode ficar com o dinheiro do vídeo ou bloquear. Use só música que você pode usar." if H.deitada else
+                     "Se alguém reivindicar a música, o YouTube bloqueia Shorts com mais de 1 minuto. Na dúvida, publique sem.", ir="som")
     return _item("musica", "certo", "Sem música, sem risco de bloqueio")
 
 
@@ -269,15 +288,15 @@ def pausas(H):
     onde = [H.aqui(n, "antes dos 10 segundos" if a < 10 else "depois da última palavra: o vídeo já termina com 0,9 s de folga") for n, a, _ in todas if a < 10 or n == ult and a > fim]
     if onde:
         return _item("pausa", "olhe", "Pausa em lugar ruim", "Nos primeiros 10 segundos e no fim, silêncio faz a pessoa sair.", onde)
-    if len(todas) > PAUSAS:
-        return _item("pausa", "olhe", f"São {len(todas)} pausas", "Duas já bastam: guarde para antes da revelação.", [H.aqui(n, seg(q)) for n, _, q in todas])
+    if len(todas) > round(H.limites["pausas"] * H.vezes):
+        return _item("pausa", "olhe", f"São {len(todas)} pausas", f"{round(H.limites['pausas'] * H.vezes)} já bastam: guarde para antes da revelação.", [H.aqui(n, seg(q)) for n, _, q in todas])
     return _item("pausa", "certo", "As pausas estão em bom lugar" if len(todas) > 1 else "A pausa está em bom lugar")
 
 
 def tremor(H):
     onde = [H.aqui(n) for n, x in enumerate(H.cenas) if x["tremores"]]
-    if len(onde) > TREMORES:
-        return _item("tremor", "olhe", f"A câmera treme em {len(onde)} cenas", "Em mais de duas, perde a força.", onde)
+    if len(onde) > round(H.limites["tremores"] * H.vezes):
+        return _item("tremor", "olhe", f"A câmera treme em {len(onde)} cenas", f"Em mais de {round(H.limites['tremores'] * H.vezes)}, perde a força.", onde)
     return _item("tremor", "certo", "O tremor aparece pouco, como deve ser") if onde else None
 
 
@@ -304,14 +323,18 @@ def vozes(H):
 
 def falas(H):
     ditas = [(n, f) for n, c in enumerate(H.lidas) for f in c["falas"] if f["quem"]]
-    onde = [H.aqui(n, f"{f['quem']}, {len(f['palavras'])} palavras", f) for n, f in ditas if len(f["palavras"]) > FALA]
+    onde = [H.aqui(n, f"{f['quem']}, {len(f['palavras'])} palavras", f) for n, f in ditas if len(f["palavras"]) > H.limites["fala"]]
     if onde:
-        return _item("falas", "olhe", "Fala comprida", "Até 8 palavras, soa como gente falando. Mais que isso, parece explicação.", onde)
+        return _item("falas", "olhe", "Fala comprida", f"Até {H.limites['fala']} palavras, soa como gente falando. Mais que isso, parece explicação.", onde)
     return _item("falas", "certo", "As falas são curtas") if ditas else None
 
 
 def legenda(H):
     g = H.h["legenda"]
+    if H.deitada:
+        if g["ligada"] and g["posicao"] == "meio":
+            return _item("legenda", "olhe", "A legenda está no meio da tela", "No vídeo horizontal ela cobre a imagem. Embaixo não há botão nenhum.", ir="som", conserto="legenda")
+        return _item("legenda", "certo", "A legenda está ligada, embaixo" if g["ligada"] else "A legenda está desligada, e o YouTube gera a dele")
     if not g["ligada"]:
         return _item("legenda", "arrume", "A legenda está desligada", "Muita gente assiste sem som. Ligue, no meio da tela.", ir="som", conserto="legenda")
     if g["posicao"] != "meio":
@@ -326,12 +349,12 @@ REGRAS = (duracao, abertura, ignorado, vozes, poses, parada, clipes, legenda, so
 
 def _perguntas(H):
     ate = [(w, x["ini"] + a) for x in H.cenas for w, a, _, _ in x["palavras"]]
-    dez = " ".join(w for w, t in ate if t < 10)
+    dez = " ".join(w for w, t in ate if t < H.limites["comeco"])
     corta = len(dez) < len(" ".join(w for w, _ in ate))
     return [{"pergunta": "Congele o primeiro segundo, sem som: dá para dizer o que está errado ali?", "trecho": H.lidas[0]["texto"]},
-            {"pergunta": "Aos 10 segundos, dá para completar “se falhar, perde…”?", "trecho": dez.rstrip(".,;:!") + "…" if corta else dez},
+            {"pergunta": f"Aos {H.limites['comeco']} segundos, dá para completar “se falhar, perde…”?", "trecho": dez.rstrip(".,;:!") + "…" if corta else dez},
             *([{"pergunta": "A última frase responde à primeira?", "trecho": f"{H.lidas[0]['texto']} … {H.lidas[-1]['texto']}"}] if len(H.lidas) > 1 else []),
-            {"pergunta": "Sem som, a história ainda se entende?", "trecho": ""}]
+            {"pergunta": "A cada minuto, acontece alguma coisa nova?" if H.deitada else "Sem som, a história ainda se entende?", "trecho": ""}]
 
 
 def _e(xs):

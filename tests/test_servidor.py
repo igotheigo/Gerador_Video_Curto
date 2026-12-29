@@ -166,6 +166,34 @@ def test_distribuir(c):
     assert [x["cena"] for x in r if x["nome"] == "44.png"] == [None]
 
 
+def test_arquivos_acima_de_99(c):
+    longa = nova(c, "\n".join(f"Linha {n}." for n in range(1, 131)))
+    r = c.post(f"/api/historias/{longa['id']}/distribuir", json={"nomes": ["108.mp4", "130-2.png", "130-1.png", "007.png"]}).json()
+    assert {x["nome"]: (x["numero"], x["papel"]) for x in r} == {"108.mp4": (108, "clipe"), "130-1.png": (130, "imagem"), "130-2.png": (130, "pose"), "007.png": (7, "imagem")}
+    curta = nova(c, "Uma.\nDuas.")
+    assert c.post(f"/api/historias/{curta['id']}/distribuir", json={"nomes": ["720.png"]}).json()[0]["numero"] == 1      # numa historia curta, e so um nome
+
+
+def test_historia_horizontal(c):
+    from crecrole.ferramentas import examinar
+    h = c.post("/api/historias", json={"titulo": "Longa", "tela": "horizontal"}).json()
+    assert (h["tela"], h["minimo"], h["legenda"]["posicao"]) == ("horizontal", 481, "baixo")
+    h = c.patch(f"/api/historias/{h['id']}", json={"roteiro": "A vila dormia. [som: grilos]\nO sino bateu. [tremor] [som: sino]"}).json()
+    enviar(c, h, 0, "1.png", png(tam=(1600, 900)))
+    enviar(c, h, 1, "2.mp4", video(1.0))
+    for tipo, lados in (("previa", (768, 432)), ("final", (1920, 1080))):
+        c.post(f"/api/historias/{h['id']}/gerar", json={"tipo": tipo})
+        t = esperar(c, h, tipo)
+        assert t["estado"] == "pronto", t
+        i = examinar(Path(os.environ["CRECROLE_DADOS"]) / "historias" / h["id"] / "saida" / f"{tipo}.mp4")
+        assert (i["w"], i["h"]) == lados and i["audio"]
+    assert c.get("/api/historias").json()[0]["tela"] == "horizontal"
+    v = c.patch(f"/api/historias/{h['id']}", json={"tela": "vertical"}).json()
+    assert (v["tela"], v["minimo"], v["legenda"]["posicao"], v["saidas"]["final"]["atual"]) == ("vertical", 61, "meio", False) and v["cenas"][0]["imagens"]
+    assert c.patch(f"/api/historias/{h['id']}", json={"tela": "redonda"}).status_code == 400
+    assert c.post("/api/historias", json={"titulo": "Curta"}).json()["tela"] == "vertical"
+
+
 # ------------------------------------------------------------------ sons e musicas
 
 def test_conferencia_mede_com_a_voz(c):

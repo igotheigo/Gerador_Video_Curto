@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import banco, conferencia, contas, midia, plano, postagem, som, voz
-from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMO_TIKTOK, MUSICAS, SONS, VERSAO, criar_pastas
+from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMOS, MUSICAS, SONS, VERSAO, criar_pastas
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
 from .legenda import CORES
@@ -341,7 +341,7 @@ def vista(h):
                       "tipo": banco.tipo_de(c), "falta": banco.falta(c), "dur": r["durs"][i] if i < len(r["durs"]) else 0,
                       "falas": r["falas"][i] if i < len(r["falas"]) else []})
     return {**{k: h[k] for k in ("id", "titulo", "cor", "roteiro", "rev", "voz", "musica", "legenda")}, "cenas": cenas,
-            "dur": r["dur"], "medida": r["medida"], "avisos": r["avisos"], "sugestoes": r["sugestoes"], "minimo": MINIMO_TIKTOK,
+            "dur": r["dur"], "medida": r["medida"], "avisos": r["avisos"], "sugestoes": r["sugestoes"], "tela": banco.tela_de(h), "minimo": MINIMOS[banco.tela_de(h)],
             "guardadas": len(h["guardadas"]), "conferencia": conferencia.conferir(h), "saidas": saidas(h), "trabalhos": fila.ver(h["id"])}
 
 
@@ -368,7 +368,7 @@ def historias(quem: dict = Depends(eu)):
     lista = []
     for h in banco.listar(quem["id"]):
         capa = next((f for c in h["cenas"] for f in (*c["imagens"], c["clipe"], c["fundo"]) if f), None)
-        lista.append({"id": h["id"], "titulo": h["titulo"], "cor": h["cor"], "cenas": len(h["cenas"]),
+        lista.append({"id": h["id"], "titulo": h["titulo"], "cor": h["cor"], "tela": banco.tela_de(h), "cenas": len(h["cenas"]),
                       "faltam": sum(1 for c in h["cenas"] if banco.falta(c)), "capa": capa and capa["arq"], "saidas": saidas(h), "agendada": postagem.proxima(h["id"]),
                       "trabalhos": [t for t in fila.ver(h["id"]) if t["estado"] in ("espera", "fazendo")]})
     return lista
@@ -376,7 +376,7 @@ def historias(quem: dict = Depends(eu)):
 
 @app.post("/api/historias")
 def criar(d: dict = Body(...), quem: dict = Depends(eu)):
-    return vista(banco.nova(d.get("titulo"), quem["id"]))
+    return vista(banco.nova(d.get("titulo"), quem["id"], d.get("tela") or "vertical"))
 
 
 @app.get("/api/historias/{hid}")
@@ -398,6 +398,8 @@ def mudar(hid: str, d: dict = Body(...)):
     def f(h):
         if "titulo" in d:
             h["titulo"] = banco.limpar_titulo(d["titulo"])
+        if "tela" in d:
+            banco.mudar_tela(h, d["tela"])
         if "roteiro" in d:
             texto = str(d["roteiro"])
             if len(texto) > MAX_ROTEIRO:
@@ -520,11 +522,11 @@ def tirar_arquivo(hid: str, cid: str, arq: str):
 def distribuir(hid: str, d: dict = Body(...)):
     """Diz para qual cena vai cada arquivo, pelo nome: 08.mp4, 8-1.png, cena 12 fundo.png. Sem numero: cenas vazias, em ordem."""
     h = banco.ler(hid)
-    return distribuir_nomes([str(n) for n in d.get("nomes", [])][:300], [bool(banco.falta(c)) for c in h["cenas"]],
+    return distribuir_nomes([str(n) for n in d.get("nomes", [])][:1200], [bool(banco.falta(c)) for c in h["cenas"]],
                             [c["id"] for c in h["cenas"]])
 
 
-RE_NUMERO = re.compile(r"^(?:cena|scene|c)?[\s_\-]*0*(\d{1,2})(?!\d)(?=$|[\s_\-.,()a-z])", re.I)
+RE_NUMERO = re.compile(r"^(?:cena|scene|c)?[\s_\-]*0*(\d{1,3})(?!\d)(?=$|[\s_\-.,()a-z])", re.I)
 
 
 def ordem_natural(s):
@@ -538,6 +540,8 @@ def distribuir_nomes(nomes, vazias, ids):
         video = Path(nome).suffix.lower() in (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
         audio = Path(nome).suffix.lower() in midia.AUDIOS
         m = RE_NUMERO.match(base)
+        if m and int(m[1]) > 99 and len(ids) < 100:     # "720.png" numa historia curta nao e o numero de uma cena
+            m = None
         n = int(m[1]) if m else 0
         resto = base[m.end():] if m else base
         papel = ("gravacao" if audio else "clipe" if video else "fundo" if re.search(r"fundo|cenario|background|\bbg\b", resto) else

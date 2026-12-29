@@ -72,6 +72,21 @@ def test_linhas_repetidas():
     assert casar(a, ["fim", "fim"]) == [0, 2]
 
 
+def test_roteiro_longo_reescrito_nao_trava():
+    import random
+    import time
+    random.seed(1)
+    novo = lambda: "".join(random.choice("pedra sino chefe água serra noite porta voz mãe sombra corda laço".split()) for _ in range(11))
+    velhas = [novo() for _ in range(300)]
+    comeco = time.time()
+    casar(velhas, [novo() for _ in range(300)])
+    assert time.time() - comeco < 4
+    mexidas = [x + "agora" if i % 3 == 0 else x for i, x in enumerate(velhas)]                 # e, com pouca mudanca, ninguem perde a imagem
+    assert casar(velhas, mexidas) == list(range(300))
+    todas = [x + "agora" for x in velhas]
+    assert casar(velhas, todas) == list(range(300)) and casar(velhas, todas[5:]) == list(range(5, 300))
+
+
 def test_limite_de_cenas():
-    r = analisar("\n".join(f"Cena {i}." for i in range(100)))
-    assert len(r["cenas"]) == 80 and "100 cenas" in r["avisos"][0]["texto"]
+    r = analisar("\n".join(f"Cena {i}." for i in range(500)))
+    assert len(r["cenas"]) == 400 and "500 cenas" in r["avisos"][0]["texto"]

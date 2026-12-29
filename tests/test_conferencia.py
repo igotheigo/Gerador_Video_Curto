@@ -263,6 +263,42 @@ def test_fala_comprida(h):
     assert cenas(i) == [12] and i["onde"][0]["linha"] == 12 and "Lobo, 9 palavras" == i["onde"][0]["nota"]
 
 
+def test_video_longo_tem_outras_regras(h):
+    banco.mudar_tela(h, "horizontal")
+    for i, c in enumerate(h["cenas"]):
+        c["imagens"] = [foto(i, 1376, 768)]
+    i = ver(h, "duracao")
+    assert i["nivel"] == "arrume" and "8 minutos" in i["texto"] and "Faltam 6 min" in i["texto"]
+    assert ver(h, "abertura") is None and ver(h, "tamanho")["nivel"] == "certo" and ver(h, "legenda")["titulo"] == "A legenda está ligada, embaixo"
+    assert conferencia._conferir(h)["perguntas"][1]["pergunta"].startswith("Aos 30 segundos")
+    h["cenas"][3]["ajustes"]["camera"] = "parada"                          # 5 segundos: no longo, ainda pode
+    assert ver(h, "parada")["nivel"] == "certo"
+    h["cenas"][3]["imagens"] = [foto(3)]
+    assert "está em pé: só aparecem 31% da altura" in ver(h, "tamanho")["onde"][0]["nota"]
+    h["legenda"]["posicao"] = "meio"
+    assert ver(h, "legenda")["nivel"] == "olhe" and ver(h, "legenda")["conserto"] == "legenda"
+    h["legenda"]["ligada"] = False
+    assert ver(h, "legenda")["nivel"] == "certo"
+    banco.trocar_roteiro(h, "\n".join([BOA] * 7))
+    c = conferencia._conferir(h)
+    assert ver(h, "duracao")["nivel"] == "certo" and "min" in ver(h, "duracao")["titulo"]
+    assert [x["id"] for x in c["itens"] if x["nivel"] == "arrume"] == [], [x for x in c["itens"] if x["nivel"] == "arrume"]
+    assert ver(h, "pausa")["nivel"] == ver(h, "tremor")["nivel"] == "certo"     # 7 de cada em 8 minutos
+
+
+def test_mudar_de_formato_leva_a_legenda(h):
+    assert banco.tela_de(h) == "vertical" and h["legenda"]["posicao"] == "meio"
+    banco.mudar_tela(h, "horizontal")
+    assert h["legenda"]["posicao"] == "baixo"
+    n = banco.nova("Outra", "conferencia")                                     # a proxima historia curta nao herda a legenda do video longo
+    try:
+        assert banco.tela_de(n) == "vertical" and n["legenda"]["posicao"] == "meio"
+    finally:
+        banco.apagar(n["id"])
+    del h["tela"]                                                              # historia de antes da 1.7.0
+    assert banco.tela_de(h) == "vertical"
+
+
 def test_legenda_e_musica(h):
     h["legenda"]["posicao"] = "baixo"
     assert ver(h, "legenda")["nivel"] == "arrume" and ver(h, "legenda")["conserto"] == "legenda"

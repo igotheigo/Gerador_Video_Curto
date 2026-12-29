@@ -10,7 +10,7 @@ import numpy as np
 
 from . import modelos, recorte, voz
 from .cena import montar
-from .config import FORMATOS, criar_pastas
+from .config import TELAS, criar_pastas, formato
 from .ferramentas import examinar
 
 FRASE = "A primeira flecha rasgou a lona.".split()
@@ -22,12 +22,15 @@ def ascii(e):
 
 
 def video(d):
-    s = Path(d) / "v.mp4"
-    montar({**FORMATOS["final"], "saida": str(s), "quadros": 15, "indice": 0, "numero": 1, "tipo": "vazia",
-            "grupos": [{"palavras": [["ação", 0.0]], "ini": 0, "fim": 1}]})
-    i = examinar(s)
-    assert (i["w"], i["h"]) == (1080, 1920), i
-    return "1080x1920"
+    feitos = []
+    for tela in TELAS:
+        s, f = Path(d) / f"{tela}.mp4", formato("final", tela)
+        montar({**f, "saida": str(s), "quadros": 15, "indice": 0, "numero": 1, "tipo": "vazia",
+                "grupos": [{"palavras": [["ação", 0.0]], "ini": 0, "fim": 1}]})
+        i = examinar(s)
+        assert (i["w"], i["h"]) == (f["w"], f["h"]), i
+        feitos.append(f"{i['w']}x{i['h']}")
+    return " e ".join(feitos)
 
 
 def fala(qual):

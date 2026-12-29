@@ -7,6 +7,7 @@ const VISUAIS = 'image/*,video/*', FOTOS = 'image/png,image/jpeg,image/webp,imag
 const url = (arq, fim = '') => `${base}historias/${H.d.id}/midia/${arq}${fim}`;
 const mini = (f) => url(f.arq, '.mini.webp');
 const NOMES = { clipe: 'Clipe', poses: 'Poses', camadas: 'Fundo e personagem', imagem: 'Imagem' };
+const deitada = () => H.d.tela === 'horizontal';
 const CURTOS = { ...NOMES, camadas: 'Personagem' };
 
 function miniatura(c) {
@@ -125,7 +126,7 @@ const poses = (lista, campo) => html`<ol class="poses" data-lista="${campo}">${l
 
 const PARTES = {
   imagem: (c, a) => html`<div class="linha">${botaoEnviar('imagem', c.imagens[0] ? 'Trocar imagem' : 'Enviar imagem', !c.imagens[0])}</div>
-    ${c.imagens[0] ? html`${seletor('camera', 'Câmera', CAMERAS, a.camera)}<p class="nota">Imagem parada com zoom conta como slideshow para o Instagram e o Facebook. Nas cenas principais, prefira clipe, poses ou personagem.</p>` : ''}`,
+    ${c.imagens[0] ? html`${seletor('camera', 'Câmera', CAMERAS, a.camera)}${deitada() ? '' : html`<p class="nota">Imagem parada com zoom conta como slideshow para o Instagram e o Facebook. Nas cenas principais, prefira clipe, poses ou personagem.</p>`}` : ''}`,
   poses: (c, a) => html`${c.imagens.length ? poses(c.imagens, 'imagens') : ''}<div class="linha">${botaoEnviar('pose', c.imagens.length ? 'Mais uma pose' : 'Enviar poses', c.imagens.length < 2)}</div>
     ${c.imagens.length > 1 ? html`${regua('repetir', 'Repetir as poses', a.repetir, 0, 12, 1, DIZ.repetir)}${seletor('camera', 'Câmera', CAMERAS, a.camera)}` : html`<p class="leve">Envie duas ou mais imagens do mesmo lugar: arco abaixado, arco puxado, flecha disparada.</p>`}`,
   camadas: (c, a) => html`<div class="linha">${botaoEnviar('personagem', c.personagens.length ? 'Outra pose do personagem' : 'Enviar personagem', !c.personagens.length)}${botaoEnviar('fundo', c.fundo ? 'Trocar fundo' : 'Enviar fundo', !c.fundo)}</div>
@@ -137,7 +138,7 @@ const PARTES = {
   clipe: (c, a) => html`<div class="linha">${botaoEnviar('clipe', c.clipe ? 'Trocar clipe' : 'Enviar clipe', !c.clipe)}</div>
     ${c.clipe ? html`<ul class="lista">${arquivo(c.clipe, 'Clipe')}</ul><p class="leve">${sobreClipe(c)}</p>
       ${c.clipe.dur > 1 ? regua('inicio', 'Começar em', Math.min(a.inicio, c.clipe.dur - 0.5), 0, Math.max(0.1, c.clipe.dur - 0.5).toFixed(1), 0.1, DIZ.inicio) : ''}
-      ${c.clipe.audio ? marca('som_clipe', 'Manter o som do clipe, baixinho', a.som_clipe) : ''}` : html`<p class="leve">Vídeo deitado também serve: eu corto para ficar em pé.</p>`}`,
+      ${c.clipe.audio ? marca('som_clipe', 'Manter o som do clipe, baixinho', a.som_clipe) : ''}` : html`<p class="leve">${deitada() ? 'Vídeo em pé também serve: eu corto para preencher a tela.' : 'Vídeo deitado também serve: eu corto para ficar em pé.'}</p>`}`,
 };
 function sobreClipe(c) {
   const sobra = c.clipe.dur - c.ajustes.inicio;
@@ -161,6 +162,9 @@ const podeGravar = () => window.isSecureContext && !!navigator.mediaDevices?.get
 
 // ---- palco: mostra como a cena fica e deixa arrastar
 
+/** A imagem sobra para algum lado da tela: vale deixar a pessoa escolher a parte que aparece. */
+const naoCabe = (f) => Math.abs((deitada() ? f.h / f.w : f.w / f.h) - 9 / 16) > 0.03;
+
 function montarPalco(c, tipo) {
   clearInterval(girando);
   const p = $('#palco'), a = c.ajustes, dica = $('#dica'), foco = `object-position:${a.foco[0] * 100}% ${a.foco[1] * 100}%`;
@@ -170,7 +174,7 @@ function montarPalco(c, tipo) {
   if (tipo === 'clipe') {
     if (!c.clipe) return vazio('O clipe aparece aqui.');
     pintar(p, html`<video muted loop playsinline autoplay poster="${mini(c.clipe)}" src="${url(c.clipe.arq)}#t=${a.inicio}" style="${foco}"></video>`);
-    if (c.clipe.w / c.clipe.h > 0.6) enquadrar(p, c, $('video', p), c.clipe);
+    if (naoCabe(c.clipe)) enquadrar(p, c, $('video', p), c.clipe);
   } else if (tipo === 'camadas') {
     const f = c.personagens.map((x) => (x.recortado ? url(x.arq, '.recorte.png') : null)), prontos = f.filter(Boolean);
     pintar(p, html`${c.fundo ? html`<img class="cheia" src="${url(c.fundo.arq)}" alt="" draggable="false" style="${foco}">` : ''}
@@ -182,7 +186,7 @@ function montarPalco(c, tipo) {
     if (!c.imagens.length) return vazio(tipo === 'poses' ? 'As poses aparecem aqui.' : 'A imagem aparece aqui.');
     pintar(p, html`<img class="cheia" src="${url(c.imagens[0].arq)}" alt="" draggable="false" style="${foco}">`);
     const f = c.imagens[0];
-    if (Math.abs(f.w / f.h - 9 / 16) > 0.03) enquadrar(p, c, $('img', p), f);
+    if (naoCabe(f)) enquadrar(p, c, $('img', p), f);
     if (tipo === 'poses') girarPoses($('img', p), c.imagens.map((x) => url(x.arq)), a.repetir);
   }
 }

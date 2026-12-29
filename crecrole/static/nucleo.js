@@ -20,6 +20,7 @@ const DESENHOS = {
   opcoes: 'M6 12h.01M12 12h.01M18 12h.01', roteiro: 'M5 6h14M5 10.5h14M5 15h14M5 19.5h8', cenas: 'M4 6.5h11v14H4zM7.5 3.5H20v13.5',
   relogio: 'M12 3.8a8.2 8.2 0 1 0 0 16.4a8.2 8.2 0 0 0 0-16.4zM12 7.8V12l2.8 2',
   atencao: 'M12 4.2l8.6 15.3H3.4zM12 10v4.4M12 17.2h.01',
+  virar: 'M8.5 4.5h7v15h-7zM3.5 9.5v5M20.5 9.5v5',
   som: 'M5 10v4M9 6.5v11M13 9v6M17 4.5v15M21 10v4', video: 'M4 5.5h16v13H4zM10 9.3v5.4l4.6-2.7z',
 };
 const PONTOS = new Set(['opcoes']);
@@ -202,6 +203,8 @@ export function reguas(onde) { $$('input[type=range]', onde).forEach((x) => { en
 
 export const minutos = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 export const segundos = (s) => `${(+s).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+/** Duracao de um video: segundos ate 2 minutos, minutos dai em diante. */
+export const duracao = (s) => (s < 120 ? segundos(s) : `${Math.floor(Math.round(s) / 60)} min${Math.round(s) % 60 ? ` ${Math.round(s) % 60} s` : ''}`);
 export const mb = (n) => `${(+n).toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 })} MB`;
 export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 export function escolherArquivos(aceita, varios = false) {

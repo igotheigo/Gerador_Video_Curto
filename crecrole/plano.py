@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from . import banco, voz
-from .config import FORMATOS
+from .config import formato as formato_de
 from .ferramentas import Erro
 from .legenda import agrupar
 from .midia import recorte_de
@@ -110,7 +110,8 @@ def _esperas(falas, r):
 
 def pedidos_de_cena(h, tempos, formato):
     """Pedido de montagem de cada cena, com o nome do arquivo ja calculado pelo conteudo."""
-    F, raiz = FORMATOS[formato], banco.pasta(h["id"])
+    tela = banco.tela_de(h)
+    F, raiz = formato_de(formato, tela), banco.pasta(h["id"])
     M, saida = raiz / "midia", []
     for n, (c, x) in enumerate(zip(h["cenas"], tempos)):
         q0, q1 = round(x["ini"] * F["fps"]), round((x["ini"] + x["dur"]) * F["fps"])
@@ -118,7 +119,7 @@ def pedidos_de_cena(h, tempos, formato):
         e = {**F, "indice": n, "numero": n + 1, "quadros": max(1, q1 - q0), "tipo": tipo, "camera": a["camera"], "foco": a["foco"],
              "tremores": x["tremores"], "trocas": x["trocas"]}
         if h["legenda"]["ligada"]:
-            e["grupos"] = agrupar(x["palavras"])
+            e["grupos"] = agrupar(x["palavras"], tela)
             e["estilo"] = {k: h["legenda"][k] for k in ("cor", "posicao", "maiusculas")}
         if tipo == "clipe" and c["clipe"]:
             e.update(clipe=str(M / c["clipe"]["arq"]), inicio=a["inicio"])

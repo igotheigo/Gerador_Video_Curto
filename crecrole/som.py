@@ -12,6 +12,7 @@ from .roteiro import simples
 
 EXTENSOES = {".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".webm"}
 ALVO_LUFS = -14.0                                # volume que TikTok, YouTube e Instagram usam como referencia
+BLOCO = 30 * TAXA_SOM                             # a mistura anda de 30 em 30 segundos: num video longo, tudo de uma vez nao cabe na memoria
 NA_FALA = -9.0                                   # dB que a musica e os efeitos perdem enquanto alguem fala
 
 
@@ -101,21 +102,42 @@ def nivelar(x, alvo_db, teto=0.9):
     return x * g
 
 
-def repetir_ate(x, n):
-    """Repete a musica com uma emenda de 1 segundo, sem estalo."""
-    emenda = min(TAXA_SOM, len(x) // 4)
-    if len(x) >= n or emenda < 10:
-        return x[:n] if len(x) >= n else np.pad(x, ((0, n - len(x)), (0, 0)))
-    sobe = np.sqrt(np.linspace(0, 1, emenda, dtype=np.float32))[:, None]
-    y = x.copy()
-    while len(y) < n:
-        y[-emenda:] = y[-emenda:] * sobe[::-1] + x[:emenda] * sobe
-        y = np.concatenate([y, x[emenda:]])
-    return y[:n]
+class Repetida:
+    """A musica repetida ate o fim do video, com emendas de 1 segundo, sem estalo. So monta o trecho pedido."""
+
+    def __init__(self, x, n):
+        self.x, self.emenda = x, min(TAXA_SOM, len(x) // 4)
+        self.inteira = len(x) >= n or self.emenda < 10
+        if not self.inteira:
+            sobe = np.sqrt(np.linspace(0, 1, self.emenda, dtype=np.float32))[:, None]
+            self.volta = x[self.emenda:].copy()
+            self.volta[-self.emenda:] = self.volta[-self.emenda:] * sobe[::-1] + x[:self.emenda] * sobe
+
+    def trecho(self, a, b):
+        if self.inteira:
+            y = self.x[a:b]
+            return y.copy() if len(y) == b - a else np.pad(y, ((0, b - a - len(y)), (0, 0)))
+        k = np.arange(a, b)
+        y = self.volta[(k - self.emenda) % len(self.volta)]
+        if a < self.emenda:
+            y[:self.emenda - a] = self.x[a:min(b, self.emenda)]
+        return y
+
+
+class Fundo:
+    """Volume da musica e dos efeitos: 1 sem fala, e menos durante a fala, com rampas suaves. Guarda 100 valores por segundo."""
+
+    def __init__(self, n, falas, quanto_db):
+        self.n, self.db = n, abaixar(n, falas, quanto_db)
+
+    def trecho(self, a, b):
+        k = a // (TAXA_SOM // 100)
+        parte = self.db[k:b // (TAXA_SOM // 100) + 2]
+        return decibeis(np.interp(np.arange(a, b) / (TAXA_SOM // 100), np.arange(k, k + len(parte)), parte)).astype(np.float32)
 
 
 def abaixar(n, falas, quanto_db, antes=0.18, depois=0.45):
-    """Volume do fundo ao longo do tempo: 1 sem fala e quanto_db durante a fala, com rampas suaves."""
+    """Quantos dB o fundo perde em cada centesimo de segundo."""
     passo = TAXA_SOM // 100
     m = n // passo + 2
     fala = np.zeros(m, np.float32)
@@ -126,22 +148,25 @@ def abaixar(n, falas, quanto_db, antes=0.18, depois=0.45):
     for i in range(m):
         v += (fala[i] - v) * (sobe if fala[i] > v else desce)
         env[i] = v
-    db = env * quanto_db
-    return decibeis(np.interp(np.arange(n) / passo, np.arange(m), db)).astype(np.float32)
+    return env * quanto_db
 
 
 def ceder(x, inicio, fundo, ataque=0.15, passagem=0.25):
     """Efeito que da lugar a voz. O ataque sai inteiro (a flecha bate forte); o resto segue o volume do fundo."""
-    g = fundo[int(round(inicio * TAXA_SOM)):][:len(x)]
+    i = int(round(inicio * TAXA_SOM))
+    x = x[:max(0, fundo.n - i)]
+    if not len(x):
+        return x
+    g = fundo.trecho(i, i + len(x))
     quanto = np.clip((np.arange(len(g), dtype=np.float32) / TAXA_SOM - ataque) / passagem, 0, 1)
-    return x[:len(g)] * (g ** quanto)[:, None]
+    return x * (g ** quanto)[:, None]
 
 
 def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_musica=0.5):
     """falas = [(wav, inicio, de, ate)], efeitos = [(caminho, inicio)], clipes = [(caminho, inicio, dur, corte)]."""
     n = int(round(dur * TAXA_SOM))
     mix = np.zeros((n, 2), np.float32)
-    fundo = abaixar(n, [(a, a + ate - de) for _, a, de, ate in falas], NA_FALA) if musica or efeitos else None
+    fundo = Fundo(n, [(a, a + ate - de) for _, a, de, ate in falas], NA_FALA) if musica or efeitos else None
 
     def somar(x, inicio):
         i = int(round(inicio * TAXA_SOM))
@@ -155,13 +180,13 @@ def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_music
         m = ler_som(musica, 2, maximo=900)
         if not len(m):
             raise Erro("A música escolhida não tem som que eu consiga ler. Escolha outra.")
-        m = repetir_ate(nivelar(m, -31 + 18 * min(1.0, max(0.0, volume_musica))), n)
-        m = m * fundo[:, None]
+        m = Repetida(nivelar(m, -31 + 18 * min(1.0, max(0.0, volume_musica))), n)
+        for i in range(0, n, BLOCO):
+            mix[i:i + BLOCO] = m.trecho(i, min(n, i + BLOCO)) * fundo.trecho(i, min(n, i + BLOCO))[:, None]
         fim = min(n, int(1.6 * TAXA_SOM))
-        m[n - fim:] *= (np.linspace(1, 0, fim, dtype=np.float32) ** 1.4)[:, None]
+        mix[n - fim:] *= (np.linspace(1, 0, fim, dtype=np.float32) ** 1.4)[:, None]
         comeco = min(n, int(0.25 * TAXA_SOM))
-        m[:comeco] *= np.linspace(0, 1, comeco, dtype=np.float32)[:, None]
-        mix += m
+        mix[:comeco] *= np.linspace(0, 1, comeco, dtype=np.float32)[:, None]
     for caminho, inicio, d, corte in clipes:
         x = ler_som(caminho, 2, maximo=corte + d)[int(corte * TAXA_SOM):]
         if len(x):
@@ -179,7 +204,10 @@ def misturar(saida, dur, falas, efeitos=(), clipes=(), musica=None, volume_music
         if wav not in lidas:
             lidas = {wav: ler_som(wav)}
         somar(lidas[wav][int(round(de * TAXA_SOM)):int(round(ate * TAXA_SOM))], inicio)
-    gravar_wav(saida, np.tanh(mix * 0.9) / 0.9 if np.abs(mix).max() > 1 else mix)
+    if max(max(mix[i:i + BLOCO].max(), -mix[i:i + BLOCO].min()) for i in range(0, n, BLOCO)) > 1:
+        for i in range(0, n, BLOCO):
+            mix[i:i + BLOCO] = np.tanh(mix[i:i + BLOCO] * 0.9) / 0.9
+    gravar_wav(saida, mix)
     return acertar_volume(saida)
 
 

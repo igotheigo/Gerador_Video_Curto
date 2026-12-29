@@ -105,6 +105,9 @@ def _resumo(p):
     return hashlib.sha256((MUDANCA + json.dumps(p, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()[:24]
 
 
+LOTE = 60                                        # falas por vez: uma historia curta cabe num lote so
+
+
 def pronta(cache, pedido):
     d = ler_json(Path(cache) / f"{pedido['chave']}.json")
     wav = Path(cache) / f"{pedido['chave']}.wav"
@@ -123,15 +126,21 @@ def gerar(cache, pedidos):
     outros = [p for p in faltam if p not in edge]
     if edge:
         asyncio.run(_edge_varios(cache, edge, conta))
+    for i in range(0, len(outros), LOTE):
+        _gerar_lote(cache, outros[i:i + LOTE], conta)
+
+
+def _gerar_lote(cache, pedidos, conta):
+    """Os dois modelos nunca ficam juntos na memoria. Cada lote fica guardado: cancelar no meio nao perde os anteriores."""
     crus = []
-    local = [p for p in outros if p["tipo"] == "tts"]
+    local = [p for p in pedidos if p["tipo"] == "tts"]
     if local:
         k = Kokoro()
         for p in local:
             crus.append((p, k.falar(p)))
             conta.mais(0.6)
         del k
-    for p in outros:
+    for p in pedidos:
         if p["tipo"] == "gravacao":
             crus.append((p, _ler_gravacao(p)))
     if crus:

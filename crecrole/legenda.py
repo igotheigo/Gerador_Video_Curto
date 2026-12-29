@@ -10,7 +10,9 @@ from .roteiro import letras
 
 CORES = {"amarelo": (255, 210, 31), "verde": (76, 240, 130), "laranja": (255, 138, 31), "azul": (64, 214, 255)}
 ALTURAS = {"baixo": 0.70, "meio": 0.50}
-MAX_PALAVRAS, MAX_LETRAS = 4, 26
+ALTURAS_DEITADA = {"baixo": 0.87, "meio": 0.50}
+# por tela: palavras e letras por vez, tamanho que fica melhor e quanto pode fugir dele
+MEDIDAS = {"vertical": (4, 26, 17, 8), "horizontal": (8, 44, 30, 14)}
 # palavras que ficam melhor no comeco do grupo seguinte do que penduradas no fim
 LIGACAO = set("a o e as os um uma uns umas de da do das dos em no na nos nas ao aos que com por para pra se seu sua "
               "mas ou nao ja so ele ela num numa pelo pela sem sob ate".split())
@@ -21,7 +23,7 @@ def limpar(p):
     return " ".join(p.translate({ord(c): None for c in "\"\u201c\u201d\u00ab\u00bb\u2014\u2013"}).split())
 
 
-def agrupar(palavras):
+def agrupar(palavras, tela="vertical"):
     """palavras = [(texto, inicio, fim, fala)]. Devolve [{"palavras": [(texto, inicio)], "ini", "fim"}]."""
     itens = [(limpar(t), a, b, f) for t, a, b, f in palavras if limpar(t)]
     frases = []
@@ -30,7 +32,7 @@ def agrupar(palavras):
         if ant is None or ant[0][-1] in ".!?:;\u2026" or it[3] != ant[3] or it[1] - ant[2] > 0.45:
             frases.append([])
         frases[-1].append(it)
-    blocos = [b for f in frases for b in _dividir(f)]
+    blocos = [b for f in frases for b in _dividir(f, *MEDIDAS[tela])]
     saida = []
     for i, b in enumerate(blocos):
         fim = b[-1][2] + 0.35
@@ -40,17 +42,17 @@ def agrupar(palavras):
     return saida
 
 
-def _dividir(frase):
+def _dividir(frase, max_palavras, max_letras, bom, folga):
     """Divide a frase em pedacos de tamanho parecido, sem palavra solta nem "o", "de", "que" pendurado no fim."""
     n = len(frase)
     custo, volta = [0.0] + [1e9] * n, [0] * (n + 1)
     for j in range(1, n + 1):
-        for i in range(max(0, j - MAX_PALAVRAS), j):
+        for i in range(max(0, j - max_palavras), j):
             ps = [x[0] for x in frase[i:j]]
             tam = sum(map(len, ps)) + len(ps) - 1
-            if tam > MAX_LETRAS and len(ps) > 1:
+            if tam > max_letras and len(ps) > 1:
                 continue
-            c = custo[i] + 1 + ((tam - 17) / 8) ** 2 * (1 if tam > 17 else 0.55)
+            c = custo[i] + 1 + ((tam - bom) / folga) ** 2 * (1 if tam > bom else 0.55)
             if len(ps) == 1 and n > 1:
                 c += 0.9
             if j < n and letras(ps[-1]) in LIGACAO and ps[-1][-1].isalnum():
@@ -76,7 +78,8 @@ class Legenda:
     def __init__(self, grupos, w, h, cor="amarelo", posicao="baixo", maiusculas=False):
         self.w, self.h = w, h
         self.cor = CORES.get(cor, CORES["amarelo"])
-        self.y = ALTURAS.get(posicao, ALTURAS["baixo"])
+        lugares = ALTURAS_DEITADA if w > h else ALTURAS
+        self.y = lugares.get(posicao, lugares["baixo"])
         self.grupos = grupos
         self.maius = maiusculas
         self._figuras = {}
@@ -84,7 +87,7 @@ class Legenda:
     def _montar(self, g):
         """Quebra em linhas e devolve (linhas, fonte). linha = [(texto, x, indice)] com a largura total."""
         textos = [t.upper() if self.maius else t for t, _ in g["palavras"]]
-        px, cabe = round(self.w * 0.092), self.w * 0.86
+        px, cabe = (round(self.h * 0.062), self.w * 0.8) if self.w > self.h else (round(self.w * 0.092), self.w * 0.86)
         while True:
             f = _fonte(px)
             espaco = f.getlength(" ")

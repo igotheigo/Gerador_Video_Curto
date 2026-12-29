@@ -72,7 +72,9 @@ def test_silencio_nao_quebra(tmp_path):
 
 @pytest.mark.parametrize("seg", [0.5, 2, 7, 30])
 def test_musica_curta_repete_sem_buraco(seg):
-    y = som.repetir_ate(np.repeat(tom(200, seg)[:, None], 2, 1), 20 * T)
+    m = som.Repetida(np.repeat(tom(200, seg)[:, None], 2, 1), 20 * T)
+    y = m.trecho(0, 20 * T)
+    assert np.array_equal(y, np.concatenate([m.trecho(a, min(20 * T, a + 33331)) for a in range(0, 20 * T, 33331)]))     # em pedacos da na mesma
     assert len(y) == 20 * T
     e = np.sqrt((y[:, 0].reshape(-1, T // 10) ** 2).mean(1))
     assert e.min() > 0.6 * e.max()

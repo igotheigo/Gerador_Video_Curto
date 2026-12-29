@@ -187,6 +187,8 @@ def agendar(h, d, quem):
     escolhidas = [r for r in (*buffer.REDES, "kwai") if r in (d.get("redes") or [])]
     if not escolhidas:
         raise Erro("Escolha pelo menos uma rede.")
+    if banco.tela_de(h) == "horizontal":
+        raise Erro("Vídeo horizontal não sai por aqui: o Buffer só publica Shorts. Baixe e envie pelo YouTube Studio.")
     pronto = ler_json(banco.pasta(hid) / "saida" / "final.json")
     final = banco.pasta(hid) / "saida" / "final.mp4"
     if not pronto or not final.exists():

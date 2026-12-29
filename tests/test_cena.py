@@ -5,22 +5,22 @@ import numpy as np
 import pytest
 
 from crecrole import cena, movimento as mv
-from crecrole.config import FORMATOS
+from crecrole.config import TELAS, formato
 from crecrole.ferramentas import Erro, ffmpeg, rodar
-
-W, H = 1080, 1920
+from crecrole.legenda import Legenda, agrupar
 
 
 @pytest.mark.parametrize("tam", [(1080, 1920), (1920, 1080), (1024, 1024), (700, 2400), (300, 500)])
 @pytest.mark.parametrize("tremores", [[], [(0, 1.0, False)], [(0, 1.8, False), (.5, 1.8, True)]])
-def test_nunca_aparece_a_borda_da_imagem(tam, tremores):
+@pytest.mark.parametrize("W, H", [(1080, 1920), (1920, 1080)])
+def test_nunca_aparece_a_borda_da_imagem(tam, tremores, W, H):
     folga = mv.folga_tremor(tremores, W, H)
     for foco, cam in itertools.product([(0, 0), (.5, .5), (1, 1), (.3, .9)], ("aproxima", "afasta", "direita", "esquerda", "parada")):
         p = cena.Plano(np.zeros((tam[1], tam[0], 3), np.uint8), W, H, foco, folga)
         ih, iw = p.img.shape[:2]
         for k in range(0, 61, 3):
             zoom, fx = mv.camera(cam, k / 60, p.larga)
-            M = p.matriz(zoom, None if fx is None else min(1, max(0, fx + foco[0] - .5)), mv.tremor(k / 30, tremores, W, 1))
+            M = p.matriz(zoom, None if fx is None else min(1, max(0, fx + foco[0] - .5)), mv.tremor(k / 30, tremores, min(W, H), 1))
             cantos = cv2.invertAffineTransform(M) @ np.array([[0, W, W, 0], [0, 0, H, H], [1, 1, 1, 1]])
             assert cantos[0].min() > -1.5 and cantos[0].max() < iw + 1.5 and cantos[1].min() > -1.5 and cantos[1].max() < ih + 1.5, (foco, cam, k)
 
@@ -59,9 +59,9 @@ def quadros(p, w, h):
     return np.frombuffer(b, np.uint8).reshape(-1, h, w, 3)
 
 
-@pytest.fixture
-def base(tmp_path):
-    F = FORMATOS["previa"]
+@pytest.fixture(params=TELAS)
+def base(tmp_path, request):
+    F = formato("previa", request.param)
     img = np.full((1000, 1000, 3), (60, 120, 200), np.uint8)
     cv2.imwrite(str(tmp_path / "a.png"), img)
     cv2.imwrite(str(tmp_path / "b.png"), np.full((1600, 900, 3), (40, 200, 40), np.uint8))
@@ -99,6 +99,22 @@ def test_legenda_acende_no_tempo(base):
     meio = e["w"] // 2
     lado = lambda x: ((x[..., 1] > 190) & (x[..., 2] < 140) & (x[..., 0] < 190)).nonzero()[1].mean()       # noqa: E731
     assert lado(q[10]) < meio < lado(q[17])                                             # primeiro "um", depois "dois"
+
+
+def test_legenda_na_tela_horizontal(tmp_path):
+    """Maior quantidade de texto por vez, letra proporcional a altura, e tudo dentro da tela, embaixo."""
+    ps = [(w, k * .3, k * .3 + .25, 0) for k, w in enumerate("Três manhãs depois, guardaram a mala dela com muita roupa dobrada, e esqueceram extraordinariamente tudo.".split())]
+    em_pe, deitada = agrupar(ps), agrupar(ps, "horizontal")
+    assert len(deitada) < len(em_pe) and max(len(" ".join(t for t, _ in g["palavras"])) for g in deitada) <= 44
+    assert [t for g in deitada for t, _ in g["palavras"]] == [p[0] for p in ps]
+    for lugar, de, ate in (("baixo", .74, .97), ("meio", .38, .62)):
+        leg = Legenda(deitada, 1920, 1080, posicao=lugar)
+        for g in deitada:
+            q = np.zeros((1080, 1920, 3), np.uint8)
+            leg.colar(q, g["ini"] + .05)
+            ys, xs = (q.max(2) > 200).nonzero()
+            assert de < ys.min() / 1080 and ys.max() / 1080 < ate and xs.min() > 100 and xs.max() < 1820, (lugar, g)
+            assert abs((xs.min() + xs.max()) / 2 - 960) < 30
 
 
 def test_personagem_no_lugar(base):

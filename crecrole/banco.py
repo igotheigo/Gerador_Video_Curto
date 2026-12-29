@@ -7,7 +7,7 @@ import threading
 import time
 
 from . import midia, roteiro
-from .config import HISTORIAS
+from .config import HISTORIAS, TELAS
 from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
 from .movimento import CAMERAS, MOVIMENTOS
 
@@ -20,6 +20,7 @@ VOZ_PADRAO = {"modo": "narrador", "narrador": {"voz": "local:alex", "vel": 0, "t
               "personagens": {}, "pronuncias": {}, "nao_personagens": []}
 LEGENDA_PADRAO = {"ligada": True, "cor": "amarelo", "posicao": "meio", "maiusculas": False}
 MUSICA_PADRAO = {"arq": None, "volume": 0.5}
+LUGAR_DA_LEGENDA = {"vertical": "meio", "horizontal": "baixo"}      # em pe, os botoes das redes cobrem embaixo; deitada, o meio cobre a imagem
 
 
 def pasta(hid):
@@ -63,14 +64,28 @@ def ocupa(dono):
     return len(hs), round(sum(p.stat().st_size for h in hs for p in pasta(h["id"]).rglob("*") if p.is_file()) / 1e6, 1)
 
 
-def nova(titulo, dono):
+def tela_de(h):
+    """vertical ou horizontal. As historias de antes da 1.7.0 nao tem o campo."""
+    return h.get("tela", "vertical")
+
+
+def mudar_tela(h, tela):
+    """A legenda vai junto para o lugar certo da tela nova."""
+    if tela not in TELAS:
+        raise Erro("Formato de tela desconhecido.")
+    if tela != tela_de(h):
+        h["tela"], h["legenda"]["posicao"] = tela, LUGAR_DA_LEGENDA[tela]
+
+
+def nova(titulo, dono, tela="vertical"):
     """Historia nova ja nasce com as vozes, os personagens e a legenda da ultima que a pessoa mexeu."""
     with trava:
         antes = next(iter(listar(dono)), {})
         h = {"id": time.strftime("%y%m%d") + secrets.token_hex(4), "dono": dono, "titulo": limpar_titulo(titulo), "criada": int(time.time()),
              "rev": 0, "cor": (antes.get("cor", 3) + 1) % 4, "roteiro": "", "cenas": [], "guardadas": [],
              "voz": copy.deepcopy(antes.get("voz") or VOZ_PADRAO), "legenda": dict(antes.get("legenda") or LEGENDA_PADRAO),
-             "musica": dict(MUSICA_PADRAO, volume=(antes.get("musica") or MUSICA_PADRAO)["volume"]), "saidas": {}}
+             "musica": dict(MUSICA_PADRAO, volume=(antes.get("musica") or MUSICA_PADRAO)["volume"]), "saidas": {}, "tela": tela_de(antes)}
+        mudar_tela(h, tela)
         return salvar(h)
 
 

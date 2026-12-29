@@ -1,6 +1,7 @@
 # Crecrole
 
-Gerador de vídeos curtos de histórias, em pé (1080×1920), para TikTok, YouTube Shorts, Instagram e Facebook.
+Gerador de vídeos de histórias: curtos em pé (1080×1920), para TikTok, YouTube Shorts, Instagram e Kwai, e longos
+deitados (1920×1080), para o YouTube.
 Você escreve o roteiro, envia as imagens ou clipes de cada cena, e ele faz a narração, a legenda com a palavra
 falada em destaque, os efeitos, a música e a montagem. Roda no seu servidor, sem placa de vídeo.
 
@@ -30,6 +31,21 @@ Guarda: Abra o portão, forasteiro! [som: trombeta]
 | `# texto` | lembrete, não entra no vídeo |
 
 Tremor e som no **fim** da linha valem desde o começo da cena; no **meio**, a partir daquela palavra.
+
+## Vídeo horizontal, para o YouTube
+
+Em **Nova história**, escolha **Horizontal**. Numa história que já existe, use **⋯ > Mudar para horizontal** (dá para voltar).
+O roteiro, a voz e os sons são os mesmos; o que muda:
+
+- O vídeo sai em 1920×1080, com a legenda embaixo e mais palavras por vez. As imagens rendem melhor em 16:9: as em pé
+  são cortadas em cima e embaixo.
+- Cabem até 400 cenas. Arquivo da cena 100 em diante leva três números: `100.png`, `112 fundo.png`.
+- A **Conferência** passa a olhar para 8 minutos, o mínimo do YouTube para pôr anúncio no meio do vídeo, e afrouxa o ritmo.
+  Esses limites de ritmo são sugestão nossa, não regra do YouTube.
+- O Buffer só publica Shorts. Baixe o vídeo e envie pelo **YouTube Studio**; o botão está na aba **Vídeo**.
+
+Demora mais. Um teste de 10 minutos, com 149 cenas e 2 núcleos, levou 10 minutos na voz e 8 no vídeo final, com menos de
+1 GB de memória, e o arquivo ficou com 300 MB. A voz fica guardada: depois, só as linhas mudadas são refeitas.
 
 ## Efeitos sonoros
 

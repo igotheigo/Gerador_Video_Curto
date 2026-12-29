@@ -183,9 +183,9 @@ def cartao(w, h, numero):
     img = (np.array([92, 70, 38]) * (1 - y) + np.array([48, 40, 24]) * y).repeat(w, 1).astype(np.uint8)
     p = Image.fromarray(img)
     d = ImageDraw.Draw(p)
-    f = str(FONTES / "Montserrat-ExtraBold.ttf")
-    d.text((w / 2, h * 0.40), str(numero), (255, 255, 255), ImageFont.truetype(f, int(w * 0.34)), "mm")
-    d.text((w / 2, h * 0.53), "sem imagem ainda", (200, 206, 214), ImageFont.truetype(f, int(w * 0.055)), "mm")
+    f, lado = str(FONTES / "Montserrat-ExtraBold.ttf"), min(w, h)
+    d.text((w / 2, h * 0.40), str(numero), (255, 255, 255), ImageFont.truetype(f, int(lado * 0.34)), "mm")
+    d.text((w / 2, h * (0.53 if h > w else 0.63)), "sem imagem ainda", (200, 206, 214), ImageFont.truetype(f, int(lado * 0.055)), "mm")
     return np.asarray(p)[..., ::-1].copy()
 
 
@@ -218,7 +218,7 @@ def montar(e):
             for k in range(n):
                 t = k / fps
                 u = t / dur
-                tr = mv.tremor(t, tremores, w, e["indice"]) if tremores else (0, 0, 0)
+                tr = mv.tremor(t, tremores, min(w, h), e["indice"]) if tremores else (0, 0, 0)
                 if clipe:
                     q = clipe.proximo()
                     if tremores:
