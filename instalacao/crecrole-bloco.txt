@@ -1,8 +1,8 @@
 # Crecrole - instala ou atualiza o gerador de videos na VM. Cole tudo e de Enter.
 bash <<'INSTALAR'
 # Crecrole - instalacao e atualizacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=7bc9baafcf446b613d47db1e5351a6a14476b4e7
-RESUMO=a029334dfb549c4ca19570bbed0a39dafa1dc66f607589967c432fe9dc0e0c7f
+REV=f6bd2aa0b6173f512962839860b82bb9d5d332be
+RESUMO=12cb4ec508853b29afd20e3356531fc4936a59443b3b9501fd53bbcf169b9aed
 REPO=igotheigo/Gerador_Video_Curto
 IP=${CR_IP:-100.80.17.50}
 BASE=${CR_BASE:-/opt/crecrole}
