@@ -159,3 +159,4 @@ chave caindo|Casa e objetos|Chave batendo e quicando no chão|432913 0.02-0.95|h
 carimbo|Casa e objetos|Uma carimbada seca na mesa|399664 0.58-0.82 x.75|hp=50
 esfregando|Casa e objetos|Roupa ensaboada sendo esfregada|181811 1.0-3.4|hp=150 some=.3
 sopro|Gente|Sopro curto, de apagar vela|406643 1.17-1.45 x.75|hp=80 some=.1
+pano rasgando|Casa e objetos|Pano sendo rasgado aos puxões|172625 0.79-2.1|hp=100 some=.1

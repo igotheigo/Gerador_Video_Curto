@@ -164,3 +164,4 @@ asas, coração, espada, flecha, impacto, passos, suspense, trombeta e vento sã
 | carimbo | [Knock on door #3.MP3](https://freesound.org/s/399664/), de SoundsForHim |
 | esfregando | [wash hands.wav](https://freesound.org/s/181811/), de keweldog |
 | sopro | [Blowing Out Candle_harsh.wav](https://freesound.org/s/406643/), de tlcolbe |
+| pano rasgando | [RippingCloth1.wav](https://freesound.org/s/172625/), de FrogPrince79 |

@@ -33,7 +33,7 @@ Tremor e som no **fim** da linha valem desde o começo da cena; no **meio**, a p
 
 ## Efeitos sonoros
 
-São 164, todos livres para vídeo que dá dinheiro. No Roteiro, o botão **Som** procura, toca e escreve a marcação; em
+São 165, todos livres para vídeo que dá dinheiro. No Roteiro, o botão **Som** procura, toca e escreve a marcação; em
 **Voz e som** dá para enviar os seus. Acento e maiúscula não importam, e apelidos comuns também valem (`[som: lobo]` toca o uivo).
 Se o nome não existir, o vídeo sai sem ele e o aviso sugere o mais parecido.
 
@@ -44,7 +44,7 @@ Se o nome não existir, o vídeo sai sem ele e o aviso sugere o mais parecido.
 | Gente | assobio, bebê, choro, espanto, espirro, grito, mastigando, multidão, ofegante, palmas, risada, risada malvada, risadas, ronco, sopro, suspiro, sussurros, torcida, tosse, vaia |
 | Passos | arrastando, passos, passos correndo, passos de gigante, passos na água, passos na lama, passos na madeira, passos na pedra, passos nas folhas |
 | Batalha | arco, armadura, berrante, chicote, escudo, espada, espada saindo, espadas, faca, flecha, flecha passando, flechada, golpe no ar, grito de guerra, impacto, marcha, queda, rufar de tambor, soco, tambor de guerra, trombeta |
-| Casa e objetos | batida na porta, baú, bigorna, brinde, carimbo, carroça, cavando, chave, chave caindo, chaves, corrente, esfregando, machado, madeira quebrando, martelo, moedas, panela, pano, papel, papel amassando, papel rasgando, porta abrindo, porta batendo, portão, pote quebrando, rangido, serrote, sineta, sino, sinos, uma batida, vidro quebrando |
+| Casa e objetos | batida na porta, baú, bigorna, brinde, carimbo, carroça, cavando, chave, chave caindo, chaves, corrente, esfregando, machado, madeira quebrando, martelo, moedas, panela, pano, pano rasgando, papel, papel amassando, papel rasgando, porta abrindo, porta batendo, portão, pote quebrando, rangido, serrote, sineta, sino, sinos, uma batida, vidro quebrando |
 | Natureza | árvore caindo, desmoronamento, folhas, galho quebrando, pedra arrastando, pedras, tempestade, terremoto, trovão, trovão longe, vento, vento forte |
 | Água | água caindo, bebendo, bolhas, chuva, fervendo, goteira, mergulho, rio |
 | Fogo | acendendo, explosão, fogueira, labareda, pavio |

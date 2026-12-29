@@ -80,7 +80,7 @@ def test_musica_curta_repete_sem_buraco(seg):
 
 def test_sons_basicos_abrem_e_batem_com_o_catalogo():
     arqs = {p.stem: p for p in SONS_BASICOS.glob("*.mp3")}
-    assert len(som.FICHAS) == 164 and set(arqs) == set(som.FICHAS)          # nome de arquivo simples, sem acento, igual ao do catalogo
+    assert len(som.FICHAS) == 165 and set(arqs) == set(som.FICHAS)          # nome de arquivo simples, sem acento, igual ao do catalogo
     for nome, f in som.FICHAS.items():
         x = ler_som(arqs[nome])
         assert 0.2 < len(x) / T < 8 and abs(len(x) / T - f["seg"]) < 0.2, nome

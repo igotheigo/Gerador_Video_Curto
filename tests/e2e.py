@@ -212,7 +212,7 @@ def principal():
             g.get_by_role("button", name="Som").tap()
             foto("escolher-som")
             busca, linhas = g.get_by_label("Procurar um som"), g.locator("#caixa li[data-i]:visible")
-            assert linhas.count() >= 164
+            assert linhas.count() >= 165
             g.wait_for_timeout(700)
             alto = g.locator("#caixa").bounding_box()["y"]
             busca.fill("lobo")                                                       # acha pelo apelido

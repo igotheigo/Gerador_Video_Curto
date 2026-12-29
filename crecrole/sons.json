@@ -101,6 +101,7 @@
   {"nome": "moedas", "grupo": "Casa e objetos", "toca": "Moedas caindo", "seg": 1.8},
   {"nome": "panela", "grupo": "Casa e objetos", "toca": "Tampa de panela levando pancada", "seg": 1.3},
   {"nome": "pano", "grupo": "Casa e objetos", "toca": "Roupa ou capa se mexendo", "seg": 1.2, "volume": -3.0},
+  {"nome": "pano rasgando", "grupo": "Casa e objetos", "toca": "Pano sendo rasgado aos puxões", "seg": 1.3},
   {"nome": "papel", "grupo": "Casa e objetos", "toca": "Carta ou mapa sendo desdobrado", "seg": 1.2},
   {"nome": "papel amassando", "grupo": "Casa e objetos", "toca": "Papel amassado com raiva", "seg": 2.0},
   {"nome": "papel rasgando", "grupo": "Casa e objetos", "toca": "Papel rasgado de uma vez", "seg": 0.9},
@@ -250,6 +251,8 @@
   "carimbada": "carimbo",
   "lavando roupa": "esfregando",
   "roupa": "pano",
-  "chave no chão": "chave caindo"
+  "chave no chão": "chave caindo",
+  "montaria": "galope",
+  "rasgo": "pano rasgando"
  }
 }
