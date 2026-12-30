@@ -174,6 +174,28 @@ def test_arquivos_acima_de_99(c):
     assert c.post(f"/api/historias/{curta['id']}/distribuir", json={"nomes": ["720.png"]}).json()[0]["numero"] == 1      # numa historia curta, e so um nome
 
 
+def test_video_ganha_da_imagem_de_mesmo_numero(c):
+    h = nova(c, "\n".join(f"Linha {i}." for i in range(1, 14)))
+    r = c.post(f"/api/historias/{h['id']}/distribuir", json={"nomes": ["12.mp4", "12.png", "3.png", "5 fundo.png", "5.mp4", "7-1.png", "7-2.png"]}).json()
+    por = {x["nome"]: x for x in r}
+    assert [x["nome"] for x in r if x["numero"] == 12] == ["12.png", "12.mp4"] and [n for n, x in por.items() if x["reserva"]] == ["5 fundo.png", "12.png"]
+    for x, dados in zip([x for x in r if x["numero"] == 12], (png(), video(1.0))):                  # na ordem em que a tela envia
+        h = enviar(c, h, 11, x["nome"], dados, x["papel"])
+    assert h["cenas"][11]["tipo"] == "clipe" and h["cenas"][11]["clipe"] and len(h["cenas"][11]["imagens"]) == 1
+
+
+def test_dois_aparelhos_no_mesmo_roteiro(c):
+    h = nova(c, "Primeira linha.")
+    u, rev = f"/api/historias/{h['id']}", h["texto_rev"]
+    a = c.patch(u, json={"roteiro": "Do celular.", "texto_rev": rev}).json()
+    assert a["texto_rev"] == rev + 1
+    r = c.patch(u, json={"roteiro": "Do computador.", "texto_rev": rev})                            # partiu da versao de antes
+    assert r.status_code == 409 and (r.json()["roteiro"], r.json()["texto_rev"]) == ("Do celular.", rev + 1) and c.get(u).json()["roteiro"] == "Do celular."
+    assert c.patch(u, json={"roteiro": "Do celular.", "texto_rev": rev}).status_code == 200          # a resposta se perdeu e o pedido veio de novo
+    assert c.patch(u, json={"voz": {"narrador": {"voz": "local:bento"}}}).json()["texto_rev"] == rev + 1        # outros ajustes nao contam
+    assert c.patch(u, json={"roteiro": "Do computador.", "texto_rev": rev + 1}).json()["roteiro"] == "Do computador."
+
+
 def test_historia_horizontal(c):
     from crecrole.ferramentas import examinar
     h = c.post("/api/historias", json={"titulo": "Longa", "tela": "horizontal"}).json()

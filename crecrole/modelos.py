@@ -15,6 +15,8 @@ SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 VOZ_COMUM = ("voices.bin", "tokens.txt", "espeak-ng-data/", "LICENSE")
 CATALOGO = {
     "voz": {
+        # Modelo trocado pede pasta nova: quem volta para a versao anterior do programa nao acha o arquivo errado e baixa o seu.
+        "pasta": "voz-completa", "antiga": "voz",
         "nome": "vozes do servidor (Kokoro)", "mb": 350,
         # O modelo compactado (int8), usado ate a 1.7.0, apita em 4.800 e 9.600 Hz e e mais lento. Nao voltar para ele.
         "url": SHERPA + "tts-models/kokoro-multi-lang-v1_0.tar.bz2",
@@ -45,20 +47,34 @@ CATALOGO = {
 }
 
 
-def tem(qual):
-    """A versao certa esta no disco? Modelo trocado numa versao nova do programa e baixado de novo, e o antigo sai."""
+def _onde(qual):
+    return MODELOS / CATALOGO[qual].get("pasta", qual)
+
+
+def _confere(pasta, item):
     try:
-        return (MODELOS / qual / "pronto").read_text().strip() == CATALOGO[qual]["sha256"]
+        return (pasta / "pronto").read_text().strip() == item["sha256"]
     except OSError:
         return False
 
 
+def tem(qual):
+    """A versao certa esta no disco, na pasta de agora ou na de antes?"""
+    item = CATALOGO[qual]
+    return _confere(_onde(qual), item) or bool(item.get("antiga")) and _confere(MODELOS / item["antiga"], item)
+
+
 def pasta(qual):
     """Devolve a pasta do modelo, baixando na primeira vez."""
-    destino = MODELOS / qual
+    destino, item = _onde(qual), CATALOGO[qual]
+    antiga = MODELOS / item["antiga"] if item.get("antiga") else None
+    if antiga and not _confere(destino, item) and _confere(antiga, item):          # a 1.8.0 guardava este mesmo modelo na pasta antiga
+        shutil.rmtree(destino, ignore_errors=True)
+        antiga.rename(destino)
     if tem(qual):
+        if antiga:
+            shutil.rmtree(antiga, ignore_errors=True)
         return destino
-    item = CATALOGO[qual]
     MODELOS.mkdir(parents=True, exist_ok=True)
     tmp = MODELOS / f".{qual}.tmp"
     shutil.rmtree(tmp, ignore_errors=True)

@@ -63,10 +63,10 @@ def atualizar_vozes():
     import edge_tts
     try:
         edge = _arrumar_edge(asyncio.run(asyncio.wait_for(edge_tts.list_voices(), 20)))
-    except Exception:                            # noqa: BLE001 - sem internet, vale a lista que ja existe
+        if edge:
+            gravar_json(DADOS / "vozes-edge.json", edge)
+    except Exception:                            # noqa: BLE001 - sem internet ou sem disco, vale a lista que ja existe
         return False
-    if edge:
-        gravar_json(DADOS / "vozes-edge.json", edge)
     return bool(edge)
 
 
@@ -278,7 +278,7 @@ class Kokoro:
             num_threads=CPUS, provider="cpu")
         c = s.OfflineTtsConfig(model=m, max_num_sentences=1)
         if not c.validate():
-            raise Erro("O modelo das vozes do servidor está incompleto. Apague a pasta modelos/voz e tente de novo.")
+            raise Erro("O modelo das vozes do servidor está incompleto. Apague a pasta modelos/voz-completa e tente de novo.")
         self.tts = s.OfflineTts(c)
 
     def falar(self, p):

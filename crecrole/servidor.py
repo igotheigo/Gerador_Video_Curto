@@ -16,12 +16,12 @@ from pathlib import Path
 
 from fastapi import Body, Depends, FastAPI, File, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import banco, conferencia, contas, equalizador, midia, plano, postagem, som, voz
+from . import banco, conferencia, contas, copia, equalizador, midia, plano, postagem, som, voz
 from .config import AMOSTRAS, DADOS, ESTATICO, HISTORIAS, MAX_ARQUIVO, MAX_ROTEIRO, MINIMOS, MUSICAS, SONS, VERSAO, criar_pastas
-from .ferramentas import Erro, NaoAchei, gravar_json, ler_json
+from .ferramentas import Conflito, Erro, NaoAchei, gravar_json, ler_json
 from .fila import Fila
 from .legenda import CORES
 from .movimento import MOVIMENTOS
@@ -73,20 +73,32 @@ def envio_parou(t):
 fila = Fila(envio_parou)
 for _h, _e, _d in postagem.retomar():
     fila.pedir("postar", _h, [_e], dono=_d)
+APERTO = 3e9                                         # bytes livres: abaixo disso, a limpeza guarda menos
 
 
-def rotina():
-    """Uma vez por dia: atualiza a lista de vozes e apaga cenas montadas ha mais de 10 dias (sao refeitas se precisar)."""
+def tirar_velharia():
+    """Apaga cenas montadas ha mais de 10 dias (sao refeitas se precisar). Com pouco disco, ha mais de 1."""
+    velho = time.time() - (1 if shutil.disk_usage(DADOS).free < APERTO else 10) * 86400
+    for p in HISTORIAS.glob("*/cache/cenas/*.mp4"):
+        try:
+            if p.stat().st_mtime < velho:
+                p.unlink()
+        except OSError:
+            pass
+
+
+def rotina(espera=3600):
+    """De hora em hora. A limpeza vem primeiro, e um passo que falha nunca impede os outros nem a proxima rodada."""
+    vozes = 0
     while True:
-        deu = voz.atualizar_vozes()
-        velho = time.time() - 10 * 86400
-        for p in HISTORIAS.glob("*/cache/cenas/*.mp4"):
+        for passo in (tirar_velharia, lambda: copia.do_dia(APERTO)):
             try:
-                if p.stat().st_mtime < velho:
-                    p.unlink()
-            except OSError:
-                pass
-        time.sleep(86400 if deu else 3600)
+                passo()
+            except Exception:                        # noqa: BLE001 - disco cheio, por exemplo
+                traceback.print_exc()
+        if time.time() - vozes > 86400 and voz.atualizar_vozes():
+            vozes = time.time()
+        time.sleep(espera)
 
 
 threading.Thread(target=rotina, daemon=True, name="rotina").start()
@@ -115,8 +127,9 @@ async def porteiro(req: Request, seguir):
     if req.method not in ("GET", "HEAD"):
         if req.headers.get("x-crecrole") != "1":     # outro site aberto no navegador nao consegue mandar este cabecalho
             return JSONResponse({"erro": "Pedido recusado: abra pela página do Crecrole."}, 403)
-        if int(req.headers.get("content-length") or 0) > MAX_ARQUIVO:
-            return JSONResponse({"erro": f"Arquivo grande demais. O limite é {MAX_ARQUIVO >> 20} MB."}, 413)
+        limite = copia.MAX_COPIA if caminho == "/api/copia/abrir" else MAX_ARQUIVO
+        if int(req.headers.get("content-length") or 0) > limite:
+            return JSONResponse({"erro": f"Arquivo grande demais. O limite é {limite >> 20} MB."}, 413)
     if not caminho.startswith("/s/"):
         try:
             req.state.eu = await run_in_threadpool(contas.quem, req.cookies.get(contas.COOKIE))
@@ -149,6 +162,8 @@ async def _erro_de_disco(_req, e):
 
 @app.exception_handler(Erro)
 async def _erro(_req, e):
+    if isinstance(e, Conflito):
+        return JSONResponse({"erro": str(e), **e.dados}, 409)
     return JSONResponse({"erro": str(e)}, e.codigo if isinstance(e, contas.Fora) else 404 if isinstance(e, NaoAchei) else 400)
 
 
@@ -239,6 +254,7 @@ def apagar_pessoa(uid: str):
     for h in banco.listar(uid):
         fila.cancelar(historia=h["id"])
         banco.apagar(h["id"])
+    copia.esquecer_pessoa(uid)
     return {"ok": True}
 
 
@@ -340,7 +356,7 @@ def vista(h):
                       "personagens": [{**f, "recortado": midia.recorte_de(raiz / "midia", f).exists()} for f in c["personagens"]],
                       "tipo": banco.tipo_de(c), "falta": banco.falta(c), "dur": r["durs"][i] if i < len(r["durs"]) else 0,
                       "falas": r["falas"][i] if i < len(r["falas"]) else []})
-    return {**{k: h[k] for k in ("id", "titulo", "cor", "roteiro", "rev", "voz", "musica", "legenda")}, "cenas": cenas,
+    return {**{k: h[k] for k in ("id", "titulo", "cor", "roteiro", "rev", "voz", "musica", "legenda")}, "cenas": cenas, "texto_rev": h.get("texto_rev", 0),
             "dur": r["dur"], "medida": r["medida"], "avisos": r["avisos"], "sugestoes": r["sugestoes"], "tela": banco.tela_de(h), "minimo": MINIMOS[banco.tela_de(h)],
             "guardadas": len(h["guardadas"]), "conferencia": conferencia.conferir(h), "saidas": saidas(h), "trabalhos": fila.ver(h["id"])}
 
@@ -389,8 +405,9 @@ def tirar(hid: str):
     if postagem.ativas(hid):
         raise Erro("Esta história tem postagem agendada. Cancele a postagem antes de apagar a história.")
     fila.cancelar(historia=hid)
+    volta = copia.antes_de_apagar(hid, APERTO)
     banco.apagar(hid)
-    return {"ok": True}
+    return {"ok": True, "volta": volta}
 
 
 @app.patch("/api/historias/{hid}")
@@ -404,6 +421,8 @@ def mudar(hid: str, d: dict = Body(...)):
             texto = str(d["roteiro"])
             if len(texto) > MAX_ROTEIRO:
                 raise Erro(f"O roteiro passou de {MAX_ROTEIRO} letras. Divida em mais de uma história.")
+            if "texto_rev" in d and d["texto_rev"] != h.get("texto_rev", 0) and texto != h["roteiro"]:
+                raise Conflito("Este roteiro mudou em outro aparelho.", roteiro=h["roteiro"], texto_rev=h.get("texto_rev", 0))
             banco.trocar_roteiro(h, texto)
         if "voz" in d:
             banco.ajustar_voz(h, d["voz"])
@@ -563,7 +582,10 @@ def distribuir_nomes(nomes, vazias, ids):
         if x["cena"] and x["papel"] in primeiro and (x["cena"], x["papel"]) not in vistos:
             vistos.add((x["cena"], x["papel"]))
             x["papel"] = primeiro[x["papel"]]
-    return saida
+    com_video = {x["cena"] for x in saida if x["cena"] and x["papel"] == "clipe"}
+    for x in saida:                                     # 12.png e 12.mp4 juntos: vale o video, e a imagem fica guardada na cena
+        x["reserva"] = x["cena"] in com_video and x["papel"] not in ("clipe", "gravacao")
+    return sorted(saida, key=lambda x: x["papel"] == "clipe")      # o ultimo a chegar decide o tipo da cena
 
 
 def guardar_envio(arquivo):
@@ -769,6 +791,41 @@ def ouvir_musica(arq: str):
     if arq not in _musicas():
         raise NaoAchei("Música não encontrada.")
     return entregar(MUSICAS / arq)
+
+
+# ---------------------------------------------------------------- copia de seguranca: cada um guarda e recupera so as suas historias
+
+@app.get("/api/copia")
+def ver_copias(quem: dict = Depends(eu)):
+    return {**copia.situacao(quem["id"]), "guardadas": copia.guardadas(quem["id"])}
+
+
+@app.get("/api/copia.zip")
+def baixar_copia(quem: dict = Depends(eu)):
+    return StreamingResponse(copia.baixar(quem["id"]), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="crecrole {time.strftime("%Y-%m-%d")}.zip"', "Cache-Control": "no-store"})
+
+
+@app.post("/api/copia/recuperar")
+def recuperar_copia(d: dict = Body(...), quem: dict = Depends(eu)):
+    h = copia.recuperar(str(d.get("dia")), str(d.get("id")), quem["id"])
+    recortar_o_que_falta(h, quem)
+    return {"id": h["id"], "titulo": h["titulo"]}
+
+
+@app.post("/api/copia/abrir")
+def abrir_copia(arquivo: UploadFile = File(...), quem: dict = Depends(eu)):
+    feitas, falhas = copia.abrir(arquivo.file, quem["id"])
+    for h in feitas:
+        recortar_o_que_falta(h, quem)
+    return {"feitas": [h["titulo"] for h in feitas], "falhas": falhas}
+
+
+def recortar_o_que_falta(h, quem):
+    for c in h["cenas"]:
+        for f in c["personagens"]:
+            if not midia.recorte_de(banco.pasta(h["id"]) / "midia", f).exists():
+                fila.pedir("recorte", h["id"], [f["arq"]], dono=quem["id"])
 
 
 # ---------------------------------------------------------------- pagina

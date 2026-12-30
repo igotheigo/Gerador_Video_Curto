@@ -29,7 +29,15 @@ export const icone = (n) => cru(`<svg class="icone${PONTOS.has(n) ? ' pontos' : 
 export const PASSARO = html`<svg viewBox="0 0 440 390" aria-hidden="true"><use href="#passaro" width="440" height="390"/></svg>`;
 
 export const base = 'api/';
-export async function api(caminho, { metodo = 'GET', corpo } = {}) {
+let mudando = 0;
+/** Ha algum pedido que muda dados no meio do caminho? */
+export const ocupado = () => mudando > 0;
+export async function api(caminho, opcoes = {}) {
+  const muda = (opcoes.metodo || 'GET') !== 'GET';
+  mudando += muda;
+  try { return await pedir(caminho, opcoes); } finally { mudando -= muda; }
+}
+async function pedir(caminho, { metodo = 'GET', corpo } = {}) {
   let r;
   try {
     r = await fetch(base + caminho, { method: metodo, headers: { 'X-Crecrole': '1', ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
@@ -39,11 +47,12 @@ export async function api(caminho, { metodo = 'GET', corpo } = {}) {
   }
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) dispatchEvent(new Event('fora'));
-  if (!r.ok) throw Object.assign(new Error(d.erro || `O servidor respondeu com erro ${r.status}.`), { codigo: r.status });
+  if (!r.ok) throw Object.assign(new Error(d.erro || `O servidor respondeu com erro ${r.status}.`), { codigo: r.status, dados: d });
   return d;
 }
 /** Envia um arquivo mostrando quanto ja foi. */
 export function enviar(caminho, arquivo, nome, aoAndar) {
+  mudando++;
   return new Promise((ok, falha) => {
     const x = new XMLHttpRequest(), f = new FormData();
     f.append('arquivo', arquivo, nome || arquivo.name);
@@ -58,7 +67,7 @@ export function enviar(caminho, arquivo, nome, aoAndar) {
     };
     x.onerror = () => falha(new Error('O envio caiu no meio. Confira a conexão e tente de novo.'));
     x.send(f);
-  });
+  }).finally(() => { mudando--; });
 }
 
 // ------------------------------------------------------------------ avisos: descem do alto e voltam por la
@@ -152,7 +161,7 @@ export function caixa(conteudo, aoAbrir, presa = false) {
       else if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) fecharJanela(''); }
     };
     d.oncancel = (e) => { e.preventDefault(); fecharJanela(''); };
-    d.onclose = () => (presa ? d.showModal() : fecharJanela(''));      // o Voltar do Android fecha sem perguntar
+    d.onclose = () => { if (d.open) return; if (presa) d.showModal(); else fecharJanela(''); };      // o Voltar do Android fecha sem perguntar. Ainda aberta = o aviso e da janela anterior, que chega atrasado
     aoAbrir?.(d, fecharJanela);
   });
 }

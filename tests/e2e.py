@@ -431,6 +431,27 @@ def principal():
             expect(e).to_contain_text("TikTok Cancelado")
             assert BUFFER.posts == {}
 
+            passo("agendar de novo onde ja saiu pergunta antes")
+            g.get_by_role("button", name="Agendar postagem").tap()
+            kwai = g.locator("[name=redes][value=kwai]")
+            expect(kwai).not_to_be_checked()                                             # ja foi ao ar: comeca desmarcada
+            expect(g.locator("#caixa label", has=kwai)).to_contain_text("Já saiu, ")
+            for r in ("tiktok", "instagram", "youtube"):
+                expect(g.locator(f"[name=redes][value={r}]")).to_be_checked()
+                g.locator(f"[name=redes][value={r}]").uncheck()
+            kwai.check()
+            g.locator("#vai").tap()
+            expect(g.locator("#caixa .nota.erro")).to_contain_text("já saiu no Kwai em ")
+            expect(g.locator("#vai")).to_have_text("Agendar mesmo assim")
+            foto("ja-saiu")
+            g.locator("#vai").tap()
+            expect(g.locator("[data-envio]")).to_have_count(2)
+            erros[:] = [e for e in erros if "409" not in e]                              # o 409 de proposito
+            g.locator("[data-mais]").first.tap()
+            g.get_by_role("menuitem", name="Cancelar postagem").tap()
+            g.locator("#caixa").get_by_role("button", name="Cancelar postagem").tap()
+            expect(g.locator("[data-envio]").first).to_contain_text("Kwai Cancelado")
+
             passo("mudar o roteiro avisa que o video ficou antigo")
             g.get_by_role("link", name="Roteiro").tap()
             t.tap()
@@ -532,6 +553,53 @@ def principal():
             expect(m.locator("#roteiro")).to_have_value("Uma frase que nao pode sumir.")
             assert m.evaluate("document.documentElement.scrollWidth") <= 360
 
+            passo("a rede cai no meio do texto e nada se perde")
+            r2 = m.locator("#roteiro")
+            ctx2.set_offline(True)
+            r2.fill("Uma frase que nao pode sumir.\nOutra, escrita sem rede.")
+            expect(m.locator("#guardado")).to_contain_text("neste aparelho", timeout=8000)
+            m.screenshot(path=FOTOS / "sem-rede.png")
+            m.get_by_role("link", name="Cenas").tap()                                    # troca de aba ainda sem rede
+            expect(m.locator(".cenas")).to_be_visible()
+            ctx2.set_offline(False)
+            expect(m.locator(".cenas li")).to_have_count(2, timeout=15000)               # chegou sozinho, sem voltar ao Roteiro
+            m.get_by_role("link", name="Roteiro").tap()
+            expect(r2).to_have_value("Uma frase que nao pode sumir.\nOutra, escrita sem rede.")
+            ctx2.set_offline(True)
+            r2.fill("Uma frase que nao pode sumir.\nOutra, escrita sem rede.\nE a terceira.")
+            expect(m.locator("#guardado")).to_contain_text("neste aparelho", timeout=8000)
+            onde = m.url
+            m.goto("about:blank")                                                        # fechou a pagina sem rede
+            ctx2.set_offline(False)
+            m.goto(onde)
+            expect(r2).to_have_value("Uma frase que nao pode sumir.\nOutra, escrita sem rede.\nE a terceira.")
+            assert not [k for k in m.evaluate("Object.keys(localStorage)") if k.startswith("roteiro:")]      # ja foi para o servidor
+
+            passo("dois aparelhos no mesmo roteiro: a pessoa escolhe")
+            pc = ctx2.new_page()
+            pc.goto(onde)
+            expect(pc.locator("#roteiro")).to_have_value(r2.input_value())
+            r2.fill("Do celular, com mais uma linha.\nE outra.")
+            r2.blur()
+            expect(m.locator("#guardado")).to_have_text("Guardado", timeout=6000)
+            pc.locator("#roteiro").fill("Do computador.")
+            pc.locator("#roteiro").blur()
+            expect(pc.get_by_role("heading", name="O roteiro mudou em outro aparelho")).to_be_visible()
+            expect(pc.locator(".duas-versoes")).to_contain_text("Do celular")
+            pc.wait_for_timeout(600)
+            pc.screenshot(path=FOTOS / "dois-aparelhos.png")
+            pc.get_by_role("button", name="Usar o do outro").tap()
+            expect(pc.locator("#roteiro")).to_have_value("Do celular, com mais uma linha.\nE outra.")
+            pc.get_by_role("button", name="Desfazer").tap()
+            expect(pc.locator("#roteiro")).to_have_value("Do computador.")
+            r2.fill("Do celular de novo.")
+            r2.blur()
+            m.get_by_role("button", name="Ficar com este").tap()
+            expect(m.locator("#guardado")).to_have_text("Guardado", timeout=6000)
+            pc.reload()
+            expect(pc.locator("#roteiro")).to_have_value("Do celular de novo.")
+            pc.close()
+
             passo("suspender tira a pessoa na hora")
             g.get_by_label("Pode entrar").tap()
             expect(g.locator("#recados")).to_contain_text("não consegue mais entrar")
@@ -616,6 +684,38 @@ def principal():
             g.get_by_role("menuitem", name="Apagar história").tap()
             g.locator("#caixa").get_by_role("button", name="Apagar história").tap()
             expect(g.get_by_role("button", name="Escrever história")).to_be_visible()
+            expect(g.locator("#recados")).to_contain_text("recuperar por 7 dias")
+
+            passo("copia de seguranca: recuperar a apagada, baixar tudo e abrir")
+            g.evaluate("location.hash = '#/conta'")
+            g.get_by_role("button", name="Recuperar história").tap()
+            g.wait_for_timeout(600)
+            foto("recuperar")
+            g.get_by_role("button", name=re.compile("Recuperar A flecha")).first.tap()
+            expect(g.locator("#recados")).to_contain_text("está na sua lista")
+            expect(g.locator("#s-copia .falta")).to_have_text("Nunca")
+            with g.expect_download() as d:
+                g.get_by_role("link", name=re.compile("Baixar tudo")).tap()
+            zipe = Path(lote[0]).with_name(d.value.suggested_filename)
+            d.value.save_as(zipe)
+            assert zipe.name.startswith("crecrole 20") and zipe.stat().st_size > 100_000, zipe
+            g.reload()
+            expect(g.locator("#s-copia")).to_contain_text("Baixada por você")
+            expect(g.locator("#s-copia .falta")).to_have_count(0)
+            g.locator("#s-copia").scroll_into_view_if_needed()
+            foto("copia")
+            with g.expect_file_chooser() as fc:
+                g.get_by_role("button", name="Abrir cópia baixada").tap()
+            fc.value.set_files([str(zipe)])
+            expect(g.get_by_role("heading", name=re.compile("1 história voltou"))).to_be_visible(timeout=30000)
+            expect(g.locator("#caixa .lista")).to_have_text("A flecha (cópia)")
+            g.wait_for_timeout(500)
+            foto("copia-aberta")
+            g.get_by_role("button", name="Entendi").tap()
+            g.evaluate("location.hash = '#/'")
+            expect(g.locator(".historia")).to_have_count(2)
+            g.locator(".historia").first.tap()
+            expect(g.locator(".cenas .quadro img").first).to_be_visible()                 # voltou com as imagens
             largura = g.evaluate("document.documentElement.scrollWidth")
             assert largura <= 390, largura
             nav.close()

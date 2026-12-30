@@ -127,6 +127,29 @@ def test_youtube_recusa_antes_de_enviar(c):
     assert marcar(c, pronta(c), ("youtube",), titulo="x" * 100)[0]["redes"][0]["rede"] == "youtube"
 
 
+def test_video_que_ja_saiu_nao_repete_sem_perguntar(c):
+    h = pronta(c)
+    u = f"/api/historias/{h['id']}/envios"
+    e = marcar(c, h, ("tiktok", "instagram", "kwai"))[0]
+    esperar(c, h)
+    next(p for p in BUFFER.posts.values() if p["channelId"] == "c-tt")["status"] = "sent"
+    c.patch(f"{u}/{e['id']}", json={"kwai": True})
+    c.post(f"{u}/conferir", json={"agora": True})
+    r = marcar(c, h, ("tiktok", "kwai", "youtube"), espera=409, titulo="a")
+    assert sorted(r["ja"]) == ["kwai", "tiktok"] and "já saiu no TikTok em " in r["erro"] and "spam" in r["erro"]
+    assert len(c.get(u).json()) == 1                                 # a pergunta nao cria nada
+    assert "já está agendada no Instagram" in marcar(c, h, ("instagram",), espera=400)["erro"]    # o que ainda vai sair continua recusado
+    c.request("DELETE", f"{u}/{e['id']}")                                                       # cancela o Instagram e tira a postagem da lista...
+    assert c.request("DELETE", f"{u}/{e['id']}?tirar=1").json() == []
+    assert marcar(c, h, ("tiktok",), espera=409)["ja"] == ["tiktok"]                            # ...e o que foi ao ar continua lembrado
+    assert len(marcar(c, h, ("tiktok",), repetir=True)) == 1 and estados(esperar(c, h)) == {"tiktok": "agendado"}
+    assert c.request("DELETE", f"/api/historias/{h['id']}").status_code == 400                  # tem postagem na fila
+    outra = pronta(c)
+    assert len(marcar(c, outra, ("tiktok",))) == 1                                              # outra historia nao tem nada com isso
+    esperar(c, outra)
+    BUFFER.posts.clear()
+
+
 def test_ligado_numa_versao_sem_youtube(c):
     """Quem atualiza da 1.3.0 nao precisa ligar o Buffer de novo; o Facebook so aparece com uma Pagina ligada."""
     p = DADOS / "contas" / "redes.json"

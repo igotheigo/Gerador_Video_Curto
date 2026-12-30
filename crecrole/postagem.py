@@ -8,12 +8,13 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import time
 from contextlib import contextmanager
 
 from . import banco, buffer, contas
 from .config import CONTAS, HISTORIAS
-from .ferramentas import Erro, NaoAchei, avisar, gravar_json, ler_json
+from .ferramentas import Conflito, Erro, NaoAchei, avisar, gravar_json, ler_json
 
 ATIVOS = ("espera", "enviando", "agendado", "incerto")
 FOLGA = 600                                      # o video precisa de tempo para subir
@@ -138,7 +139,7 @@ def _achar(lista, eid):
 
 
 def listar(hid):
-    return [_vista(hid, e) for e in sorted(ler_json(_arquivo(hid)) or [], key=lambda e: -e["quando"])]
+    return [_vista(hid, e) for e in sorted(ler_json(_arquivo(hid)) or [], key=lambda e: (-e["quando"], -e["criado"])) if not e.get("fora")]
 
 
 def _vista(hid, e):
@@ -162,6 +163,16 @@ def ativas(hid):
 def proxima(hid):
     """Quando sai a proxima postagem desta historia, ou None."""
     return min((e["quando"] for e in ativas(hid)), default=None)
+
+
+def ja_saiu(hid, redes):
+    """{rede: quando} das redes escolhidas em que esta historia ja foi ao ar, mesmo que a postagem tenha saido da lista."""
+    achadas = {}
+    for e in ler_json(_arquivo(hid)) or []:
+        for r, x in e["redes"].items():
+            if r in redes and x["estado"] == "postado":
+                achadas[r] = max(achadas.get(r, 0), min(time.time(), x.get("quando") or e["quando"]))      # o Kwai pode ter ido antes da hora
+    return achadas
 
 
 def rascunho(dono):
@@ -221,6 +232,10 @@ def agendar(h, d, quem):
         e["redes"][r] = {"estado": "espera", "canal": c["id"], "org": c["org"], "conta": c["nome"]}
     if "kwai" in escolhidas:
         e["redes"]["kwai"] = {"estado": "mao"}
+    saiu = ja_saiu(hid, escolhidas)
+    if saiu and not d.get("repetir"):
+        nomes = [f"{buffer.REDES.get(r, 'Kwai')} em {time.strftime('%d/%m', time.localtime(t))}" for r, t in saiu.items()]
+        raise Conflito(f"Este vídeo já saiu no {', no '.join(nomes)}. Postar o mesmo vídeo de novo pode parecer spam.", ja=list(saiu))
     with _mexendo(hid) as lista:
         for r in pelo_buffer:                                # dois toques no botao nao viram duas postagens
             if any(x["redes"].get(r, {}).get("estado") in ATIVOS for x in lista):
@@ -232,7 +247,7 @@ def agendar(h, d, quem):
         except OSError:
             shutil.copyfile(final, copia)
         lista.append(e)
-        for velho in sorted((x for x in lista if not _precisa_do_video(x)), key=lambda x: x["criado"])[:-20]:
+        for velho in sorted((x for x in lista if not _precisa_do_video(x) and not _no_ar(x)), key=lambda x: x["criado"])[:-20]:
             lista.remove(velho)
     return e["id"], bool(pelo_buffer)
 
@@ -252,6 +267,10 @@ def _serve_no_youtube(titulo, texto, dur):
 
 def _precisa_do_video(e):
     return any(x["estado"] in ("espera", "enviando", "incerto", "erro", "mao") for x in e["redes"].values())
+
+
+def _no_ar(e):
+    return any(x["estado"] == "postado" for x in e["redes"].values())
 
 
 def _limpar_video(hid, e):
@@ -308,13 +327,21 @@ def retomar():
     """Ao ligar o servidor: devolve [(hid, eid, dono)] do que ainda precisa ser enviado e acerta o que ficou pela metade."""
     faltam = []
     for p in HISTORIAS.glob("*/envios.json"):
-        hid, dono = p.parent.name, (ler_json(p.parent / "historia.json") or {}).get("dono")
-        for e in ler_json(p) or []:
-            estados = [x["estado"] for x in e["redes"].values()]
-            if "enviando" in estados:
-                _mudar(hid, e["id"], lambda x: [r.update(estado="incerto", erro="O servidor desligou no meio.") for r in x["redes"].values() if r["estado"] == "enviando"])
-            if "espera" in estados:
-                faltam.append((hid, e["id"], dono))
+        try:
+            faltam += _retomar_uma(p)
+        except (OSError, Erro) as x:                     # sem disco nao da para acertar: a pagina precisa abrir mesmo assim
+            print(f"Nao consegui retomar {p}: {x}", file=sys.stderr)
+    return faltam
+
+
+def _retomar_uma(p):
+    faltam, hid, dono = [], p.parent.name, (ler_json(p.parent / "historia.json") or {}).get("dono")
+    for e in ler_json(p) or []:
+        estados = [x["estado"] for x in e["redes"].values()]
+        if "enviando" in estados:
+            _mudar(hid, e["id"], lambda x: [r.update(estado="incerto", erro="O servidor desligou no meio.") for r in x["redes"].values() if r["estado"] == "enviando"])
+        if "espera" in estados:
+            faltam.append((hid, e["id"], dono))
     return faltam
 
 
@@ -396,12 +423,15 @@ def video(hid, eid):
 
 
 def tirar(hid, eid):
-    """Some da lista o que ja terminou."""
+    """Some da lista o que ja terminou. O que foi ao ar continua anotado, para avisar se a pessoa agendar de novo."""
     with _mexendo(hid) as lista:
         e = _achar(lista, eid)
         if any(x["estado"] in (*ATIVOS, "mao") for x in e["redes"].values()):
             raise Erro("Cancele a postagem antes de tirar da lista.")
-        lista.remove(e)
+        if _no_ar(e):
+            e["fora"] = True
+        else:
+            lista.remove(e)
     _video(hid, eid).unlink(missing_ok=True)
 
 

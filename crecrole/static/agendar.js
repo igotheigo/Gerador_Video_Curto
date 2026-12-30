@@ -2,7 +2,7 @@
 import { $, $$, api, base, caixa, confirmar, cru, html, icone, menu, pintar, plural, recado, tentar } from './nucleo.js';
 import { H } from './historia.js';
 import { eu } from './entrada.js';
-import { vibrar } from './mola.js';
+import { quieto, vibrar } from './mola.js';
 
 const guardado = {};                 // historia -> postagens, para o painel nao piscar enquanto pergunta
 const rascunhos = {};                // historia -> o que ficou escrito numa janela fechada sem querer
@@ -101,19 +101,21 @@ const partir = (t) => [...new Set(t.split(/[\s,;]+/).map((x) => x.replace(/^[#.]
 async function janela(el) {
   const { d } = H, r = await api('redes'), amanha = new Date(Date.now() + 86400000);
   amanha.setHours(18, 0, 0, 0);
-  const g = rascunhos[d.id] ||= { titulo: '', texto: '', hashtags: r.hashtags, quando: paraCampo(amanha), ia: true, fora: [] };
+  const saiu = Object.fromEntries((guardado[d.id] || []).flatMap((e) => e.redes.filter((x) => x.estado === 'postado').map((x) => [x.rede, Math.min(Date.now() / 1000, x.quando || e.quando)])));      // ja foi ao ar: comeca desmarcada
+  const g = rascunhos[d.id] ||= { titulo: '', texto: '', hashtags: r.hashtags, quando: paraCampo(amanha), ia: true, fora: Object.keys(saiu) };
   const redes = [...r.redes.map((x) => { const c = x.canais.find((y) => y.id === x.canal); return { rede: x.rede, nome: x.nome, conta: c?.nome, falta: !r.ligado ? 'Buffer desligado' : !c ? 'Não ligado no Buffer' : c.problema }; }), { rede: 'kwai', nome: 'Kwai', conta: 'Você posta na hora' }];
   const ok = await caixa(html`<h2>Agendar postagem</h2><form class="pilha" id="f-agendar">
       <label class="campo"><span>Quando</span><input type="datetime-local" name="quando" value="${g.quando}" required></label>
       <label class="campo"><span>Texto</span><textarea name="texto" rows="3" maxlength="2200" placeholder="O que você faria no lugar dela?">${g.texto}</textarea></label>
       <label class="campo"><span>Hashtags: <data id="quantas"></data></span><input type="text" name="hashtags" value="${g.hashtags}" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="fantasia sertao"></label>
-      <fieldset><legend class="so-leitor">Redes</legend><ul class="lista">${redes.map((x) => html`<li><label class="marca"><input type="checkbox" name="redes" value="${x.rede}" ${x.falta ? cru('disabled') : g.fora.includes(x.rede) ? '' : cru('checked')}><span>${x.nome}<span class="mini bloco ${x.falta ? 'falta' : 'leve'}">${x.falta || x.conta}</span></span></label></li>`)}</ul></fieldset>
+      <fieldset><legend class="so-leitor">Redes</legend><ul class="lista">${redes.map((x) => html`<li><label class="marca"><input type="checkbox" name="redes" value="${x.rede}" ${x.falta ? cru('disabled') : g.fora.includes(x.rede) ? '' : cru('checked')}><span>${x.nome}<span class="mini bloco ${x.falta ? 'falta' : 'leve'}">${x.falta || (saiu[x.rede] ? `Já saiu, ${dia(saiu[x.rede])}` : x.conta)}</span></span></label></li>`)}</ul></fieldset>
       <label class="campo" id="do-youtube" hidden><span>Título no YouTube: <data id="letras"></data></span><input type="text" name="titulo" value="${g.titulo}" maxlength="100" autocomplete="off" autocapitalize="sentences" placeholder="Ninguém quis abrir a porta"></label>
       <label class="marca"><input type="checkbox" name="ia" ${g.ia ? cru('checked') : ''}><span>Avisar que usa IA<span class="mini leve bloco">No TikTok e no Instagram. No YouTube, desenho não precisa.${redes.some((x) => x.rede === 'facebook') ? ' No Facebook, ligue na postagem depois.' : ''}</span></span></label>
       ${redes.some((x) => x.falta) && eu.admin ? html`<p class="mini"><a href="#/redes" data-valor="redes">Ligar as contas em Redes sociais</a></p>` : ''}
       <p class="nota erro" role="alert" hidden></p>
       <div class="fim"><button type="button" class="bt" data-valor="">Voltar</button><button class="bt forte" id="vai">Agendar</button></div></form>`, (j, fechar) => {
     const f = $('#f-agendar', j), nota = $('.nota.erro', j), b = $('#vai', j);
+    let repetir = false;                                     // a pessoa viu que o video ja saiu e quer assim mesmo
     const ler = () => { const x = new FormData(f); return { quando: x.get('quando'), titulo: x.get('titulo').trim(), texto: x.get('texto').trim(), hashtags: x.get('hashtags'), ia: f.elements.ia.checked, redes: x.getAll('redes') }; };
     const olhar = () => {                                    // confere enquanto a pessoa escreve
       const v = ler(), n = partir(v.hashtags).length + contar(v.texto), cedo = new Date(v.quando) < Date.now() + 600000, so = v.redes.every((x) => x === 'kwai'), yt = v.redes.includes('youtube');
@@ -127,7 +129,7 @@ async function janela(el) {
       b.disabled = !v.redes.length || !v.quando || yt && !v.titulo || !!nota.textContent;
       b.textContent = yt && !v.titulo ? 'Falta o título do YouTube' : v.redes.length ? `Agendar em ${plural(v.redes.length, 'rede', 'redes')}` : 'Escolha uma rede';
     };
-    f.oninput = olhar;
+    f.oninput = () => { repetir = false; olhar(); };
     olhar();
     f.onsubmit = async (e) => {
       e.preventDefault();
@@ -135,10 +137,17 @@ async function janela(el) {
       b.disabled = true;
       b.textContent = 'Agendando…';
       try {
-        guardado[d.id] = await api(`historias/${d.id}/envios`, { metodo: 'POST', corpo: { ...v, quando: new Date(v.quando).getTime() / 1000 } });
+        guardado[d.id] = await api(`historias/${d.id}/envios`, { metodo: 'POST', corpo: { ...v, repetir, quando: new Date(v.quando).getTime() / 1000 } });
         delete rascunhos[d.id];
         fechar('agendado');
-      } catch (x) { olhar(); nota.textContent = x.message; nota.hidden = false; vibrar(30, 60, 30); }
+      } catch (x) {
+        olhar();
+        nota.textContent = x.message;
+        nota.hidden = false;
+        if (x.dados?.ja) { repetir = true; b.textContent = 'Agendar mesmo assim'; }
+        b.scrollIntoView({ block: 'nearest', behavior: quieto.matches ? 'auto' : 'smooth' });
+        vibrar(30, 60, 30);
+      }
     };
   });
   if (ok === 'redes') { location.hash = '#/redes'; return; }

@@ -5,6 +5,7 @@ import { eu, porta } from './entrada.js';
 import { telaConta } from './conta.js';
 import { telaRedes } from './redes.js';
 import { dia } from './agendar.js';
+import { lembreteDaCopia } from './copia.js';
 import { chegar } from './mola.js';
 
 const app = $('#app');
@@ -62,10 +63,11 @@ async function historias() {
       <span>${lista.length ? html`<button class="bt papel redondo" id="nova" aria-label="Nova história">${icone('mais')}</button>` : ''}<a class="bt eu" href="#/conta" aria-label="Conta de ${eu.nome}">${[...eu.nome][0].toUpperCase()}</a></span></header>
     <div class="corpo">${lista.length ? html`<h1>Histórias</h1><ul class="historias">${lista.map((h) => html`<li><a class="historia cor-${h.cor}" href="#/h/${h.id}/${h.cenas ? 'cenas' : 'roteiro'}">
         <span class="capa">${h.capa ? html`<img src="${base}historias/${h.id}/midia/${h.capa}.mini.webp" alt="" loading="lazy" draggable="false">` : PASSARO}</span>
-        <strong>${h.titulo}</strong><small class="leve">${situacao(h)}</small></a></li>`)}</ul>`
+        <strong>${h.titulo}</strong><small class="leve">${situacao(h)}</small></a></li>`)}</ul><p class="leve mini lembrete-copia"></p>`
       : html`<div class="vazio-geral"><img class="marca-casa" src="s/icone.svg" alt=""><h1>Sua primeira história</h1><p class="leve">Você escreve o roteiro e envia as imagens. O Crecrole narra, legenda e monta o vídeo.</p>
         <button class="bt forte" id="nova">Escrever história</button></div>`}</div>`);
   $('#nova').onclick = nova;
+  if (lista.length) lembreteDaCopia($('.lembrete-copia'));
   if (lista.some((h) => h.trabalhos.length)) relogio = setTimeout(async () => { await historias(); rolar(); }, 2500);
 }
 

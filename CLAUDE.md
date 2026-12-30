@@ -8,6 +8,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 |---|---|
 | `crecrole/roteiro.py` | lê o roteiro e casa as cenas antigas com as novas quando o texto muda |
 | `crecrole/banco.py` | histórias em `dados/historias/<id>/historia.json`; limites e valores padrão |
+| `crecrole/copia.py` | cópia diária em `dados/copias` (por atalhos), baixar tudo, recuperar e abrir uma cópia baixada |
 | `crecrole/contas.py` | usuários, senhas (scrypt), sessões, código do primeiro acesso e comando do terminal |
 | `crecrole/postagem.py` | postagens com data: o que foi agendado, estado em cada rede, cancelar, tentar de novo |
 | `crecrole/buffer.py` | único arquivo que conhece a API do Buffer |
@@ -23,7 +24,7 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 | `crecrole/som.py` | mistura, música e efeitos que abaixam na fala, volume em -14 LUFS |
 | `crecrole/trabalho.py` | faz um trabalho inteiro num processo à parte |
 | `crecrole/fila.py`, `servidor.py` | fila (um por vez) e rotas |
-| `crecrole/static/` | página, em módulos JS sem etapa de build; `mola.js` tem as molas e os gestos |
+| `crecrole/static/` | página, em módulos JS sem etapa de build; `mola.js` tem as molas e os gestos; `rascunho.js`, o texto que ainda não chegou ao servidor; `copia.js`, a cópia de segurança |
 | `instalacao/` | instalador, cartão do Homer e gerador do bloco |
 
 ## Regras
@@ -38,6 +39,12 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - `postar` é a permissão de postar nas contas de redes do Igor. Toda rota de postagem usa `pode_postar`; ligar o Buffer é só do administrador.
 - **Nada pode sair duas vezes.** Criar postagem nunca é repetido sozinho: sem resposta clara, o estado vira `incerto` e o programa procura no Buffer antes de tentar de novo.
 - O vídeo agendado é uma cópia em `envios/`: mudar a história depois não muda o que vai ao ar.
+- Postar de novo o que já saiu na mesma rede só com `repetir`, depois que a pessoa viu a pergunta (`Conflito`, 409). Por isso a postagem que foi ao ar nunca sai de `envios.json`: some da lista com `fora`.
+- **Dois aparelhos:** `texto_rev` conta as mudanças do roteiro. A página manda a versão de onde partiu; se não é a atual, o servidor devolve 409 com o texto de lá e a pessoa escolhe. Nunca juntar nem escolher sozinho.
+- **Cópias:** história que volta é sempre nova e sem postagens. Chave do Buffer, senhas e sessões ficam de fora. A cópia diária usa atalhos (hard links), e isso só é seguro porque tudo é gravado por `gravando()`: arquivo mudado no lugar mudaria a cópia junto.
+- O que vem num `.zip` é de fora: `copia.abrir` monta a história campo por campo. Campo novo na história? Acrescente lá e em `tests/test_copia.py`.
+- Disco cheio não pode matar a fila, a limpeza nem a partida do servidor: `tests/test_disco_cheio.py`.
+- `12.png` com `12.mp4`: a cena usa o vídeo e a imagem fica de reserva (`distribuir_nomes` manda o clipe por último).
 - A chave do Buffer fica em `dados/contas/redes.json` (0600), nunca volta para a tela e só vai para `api.buffer.com` e `uploads.buffer.com`.
 - `tests/buffer_falso.py` valida os pedidos contra um esquema escrito a partir da documentação de 23/12/2026 (YouTube e `needsApproval`: 28/12/2026). Nunca foi testado com uma conta de verdade: se o Buffer mudar, acerte o esquema junto.
 - Som novo: linha em `extras/sons/receitas.txt`, fonte em `acervo.json` e `python extras/sons/montar.py <nome>` (sem nome, refaz tudo e os créditos). **Só gravação CC0** ou síntese nossa: o Igor ganha dinheiro com os vídeos. Confira a licença na ficha de cada gravação, não na do acervo.
@@ -57,9 +64,10 @@ Projeto do Igor. Responder em português do Brasil, curto e direto. Na VM, ele q
 - Só existe um administrador. O código do primeiro acesso prova que a pessoa tem o terminal: não criar o administrador sem ele.
 - Pedidos que mudam algo exigem o cabeçalho `X-Crecrole`, e o endereço tem de ser IP, nome curto ou `*.ts.net`.
 - A VM não tem faixas livres para redes novas do Docker: manter `network_mode: bridge`.
-- O repositório é público: nada de roteiros, imagens ou vídeos do Igor aqui.
+- **O repositório é público: nada de roteiros, imagens, vídeos ou voz do Igor aqui**, nem um trecho em teste ou exemplo. Invente as frases.
 - **Modelo de voz: sempre o completo (`model.onnx`), nunca o int8.** O int8 apita em 4.800 e 9.600 Hz e chia; foi por isso que o Igor largou as vozes do servidor até a 1.7.0. `test_sem_apito_nas_vozes_do_servidor` mede.
 - Voz misturada: receita em `voz.LOCAIS` (`de`) e um lugar em `VAGAS`, sempre o de uma voz chinesa, porque o modelo aceita exatas 54. O `diz` vem de medida. Não mude a receita nem o nome de uma voz que já existe: histórias prontas usam.
+- Trocou o arquivo de um modelo? Pasta nova no `CATALOGO` (`pasta` e `antiga`), senão quem volta para a versão anterior fica sem as vozes do servidor.
 - Mudou modelo, mistura, tom ou `ACABAMENTO`? Troque `MUDANCA_LOCAL`, que refaz só as vozes do servidor e poupa as do Edge.
 - **Nada pode encolher a "boca":** baixar o tom sem `formant=preserved` fecha as vogais e o brasileiro vira português de Portugal (o Igor ouviu isso no primeiro monstro, 29/12/2026).
 - Equalizador parado não entra no pedido (`limpar` devolve `{}`): assim a voz guardada continua valendo. Efeito novo não pode atrasar o começo da fala, senão a legenda sai do tempo.

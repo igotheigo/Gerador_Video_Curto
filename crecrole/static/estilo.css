@@ -172,6 +172,7 @@ details.ajuda form { padding: 0.6rem 0 0.4rem; }
 .capa svg { width: 58%; height: auto; }
 .historia strong { font-weight: 600; line-height: 1.28; letter-spacing: -0.008em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .cor-0 { --ceu: linear-gradient(165deg, #ff9a76, #e8455f); } .cor-1 { --ceu: linear-gradient(165deg, #ffc061, #f0762e); } .cor-2 { --ceu: linear-gradient(165deg, #6fd3a0, #1f9a78); } .cor-3 { --ceu: linear-gradient(165deg, #74c0ff, #2a66dd); }
+.lembrete-copia { margin: 1.8rem 0 0; } .lembrete-copia:empty { display: none; }
 .vazio-geral { display: grid; justify-items: center; gap: 0.6rem; text-align: center; padding: 14dvh 1rem 0; }
 .vazio-geral .bt { margin-top: 0.8rem; }
 .marca-casa { width: 6rem; height: 6rem; border-radius: 1.5rem; box-shadow: var(--sombra-2); }
@@ -255,6 +256,10 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .voz { position: relative; display: grid; gap: 0.6rem 1.1rem; grid-template-columns: 1fr 1fr; align-items: end; padding: 0.9rem 0; }
 .voz + .voz::before { content: ""; position: absolute; inset: 0 -1rem auto 0; border-top: 0.5px solid var(--linha); }
 .voz > .larga, .eq-corpo > .larga { grid-column: 1 / -1; }
+/* linha de texto com algo do lado: com a letra grande, o que esta do lado desce */
+.lista.larga li { flex-wrap: wrap; row-gap: 0.15rem; }
+.lista.larga li > :first-child { flex: 1 1 8.5rem; }
+.duas-versoes p { margin: 0.15rem 0 0; overflow-wrap: anywhere; } .duas-versoes > * + * { padding-top: 0.6rem; border-top: 0.5px solid var(--linha); }
 details.eq > summary { gap: 0.8rem; font-size: 0.9375rem; font-weight: 500; } .eq-corpo > .larga > .quieto { margin-left: -0.9rem; }
 .eq-corpo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem 1.1rem; align-items: end; padding: 0.3rem 0 0.4rem; }
 .amostra-legenda { height: 8.5rem; border-radius: 1rem; background: linear-gradient(#9ecbea 0 58%, #c98a62 58%); display: grid; place-items: center; text-align: center;

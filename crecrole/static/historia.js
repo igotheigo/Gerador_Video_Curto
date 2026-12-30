@@ -1,14 +1,15 @@
 // Moldura de uma historia: cabecalho, abas, dados e acompanhamento dos trabalhos.
-import { $, $$, api, html, icone, menu, pintar, tentar, confirmar, recado } from './nucleo.js';
+import { $, $$, api, html, icone, menu, ocupado, pintar, tentar, confirmar, recado } from './nucleo.js';
 import { chegar, trilho, vibrar } from './mola.js';
 import { telaRoteiro } from './roteiro.js';
 import { telaCenas, telaCena, personagemPronto } from './cenas.js';
 import { telaSom } from './som.js';
 import { painelVideo, andamento } from './video.js';
+import { lerRascunho, mandarRascunho, tirarRascunho } from './rascunho.js';
 
 /** Historia aberta. H.d = dados do servidor; as telas leem daqui e chamam mudar()/receber(). */
-export const H = { d: null, aba: null, cena: null, aoSair: [] };
-let app, relogio;
+export const H = { d: null, aba: null, cena: null, aoSair: [], sujo: null, falta: null };       // sujo() = ha texto na tela que o servidor nao tem; falta = por que um rascunho nao foi: 'rede' ou 'escolha'
+let app, relogio, depois;
 
 const ABAS = [['roteiro', 'Roteiro', 'roteiro'], ['cenas', 'Cenas', 'cenas'], ['som', 'Voz e som', 'som'], ['video', 'Vídeo', 'video']];
 const larga = matchMedia('(min-width: 62rem)');
@@ -20,6 +21,7 @@ export async function abrirHistoria(el, id, aba, cena, lado) {
     H.d = null;
     H.d = await api(`historias/${id}`);
   }
+  await mandarPendente(id);
   if (!ABAS.some(([a]) => a === aba)) aba = 'roteiro';
   const de = ABAS.findIndex(([a]) => a === H.aba), para = ABAS.findIndex(([a]) => a === aba), antes = H.cena;
   const ordem = H.d.cenas.map((c) => c.id), dentro = cena && antes ? ordem.indexOf(cena) - ordem.indexOf(antes) : cena ? 1 : antes && aba === 'cenas' ? -1 : para - de;
@@ -29,6 +31,59 @@ export async function abrirHistoria(el, id, aba, cena, lado) {
   chegar($('.corpo', app), lado || Math.sign(dentro));
   vigiar();
 }
+
+/** Texto que ficou neste aparelho quando a rede caiu: vai agora, seja qual for a aba aberta. Devolve true se foi. */
+async function mandarPendente(id) {
+  clearTimeout(depois);
+  H.falta = null;
+  const r = lerRascunho(id);
+  if (!r) return false;
+  if (r.texto === H.d.roteiro) { tirarRascunho(id); return false; }
+  try {
+    const h = await mandarRascunho(id);
+    if (h && H.d?.id === id) { H.d = h; return true; }
+    H.falta = 'escolha';
+  } catch (e) {
+    if (e.codigo && e.codigo < 500) { if (e.codigo !== 401) recado(e.message, true); return false; }
+    H.falta = 'rede';
+    depois = setTimeout(() => tentarDepois(id), 8000);
+  }
+  return false;
+}
+/** Fora da aba Roteiro, que tenta sozinha: quando o texto chegar, as cenas aparecem como ele manda. */
+async function tentarDepois(id) {
+  if (H.d?.id !== id || H.sujo || $('#caixa').open || !await mandarPendente(id)) return;
+  await limparTela();
+  desenhar();
+  vigiar();
+  recado('A conexão voltou, e o roteiro foi guardado.');
+}
+
+/** Voltou para esta pagina: se a historia mudou em outro aparelho, mostra como ela esta agora. */
+async function atualizar() {
+  if (document.visibilityState !== 'visible' || !H.d || ocupado() || $('#caixa').open || H.sujo?.()) return;
+  const { id } = H.d;
+  if (lerRascunho(id)) { tentarDepois(id); return; }
+  let d;
+  try { d = await api(`historias/${id}`); } catch { return; }
+  if (H.d?.id !== id || d.rev <= H.d.rev || ocupado() || H.sujo?.() || $('#caixa').open) return;
+  await limparTela();
+  if (H.cena && !d.cenas.some((c) => c.id === H.cena)) { H.d = d; location.hash = `#/h/${id}/cenas`; return; }
+  H.d = d;
+  desenhar();
+  vigiar();
+  recado('A história mudou em outro aparelho. A tela já está em dia.');
+}
+document.addEventListener('visibilitychange', atualizar);
+
+addEventListener('trocar-roteiro', ({ detail: { id, de, para } }) => tentar(async () => {       // Desfazer da escolha entre dois textos
+  if (H.d?.id !== id || H.d.roteiro !== de) return;
+  const h = await api(`historias/${id}`, { metodo: 'PATCH', corpo: { roteiro: para, texto_rev: H.d.texto_rev } });
+  if (H.d?.id !== id) return;
+  await limparTela();
+  H.d = h;
+  desenhar();
+}));
 
 export async function sairDaHistoria() {
   await limparTela();
@@ -97,8 +152,13 @@ async function virar(tela) {
 
 async function apagar() {
   const { d } = H;
-  if (!await confirmar('Apagar esta história?', `“${d.titulo}”, as imagens, as gravações e os vídeos dela serão apagados do servidor. Não dá para desfazer.`, 'Apagar história')) return;
-  if (await tentar(() => api(`historias/${d.id}`, { metodo: 'DELETE' }))) { recado('História apagada.'); H.d = null; location.hash = '#/'; }
+  if (!await confirmar('Apagar esta história?', `“${d.titulo}”, as imagens, as gravações e os vídeos dela saem do servidor. Uma cópia fica em Conta por 7 dias, se houver espaço no disco.`, 'Apagar história')) return;
+  const r = await tentar(() => api(`historias/${d.id}`, { metodo: 'DELETE' }));
+  if (!r) return;
+  tirarRascunho(d.id);
+  H.d = null;
+  location.hash = '#/';
+  setTimeout(() => recado(r.volta ? 'História apagada. Dá para recuperar por 7 dias, em Conta.' : 'História apagada, também das cópias: o disco está quase cheio.'), 60);      // depois que a tela troca, senao o aviso some junto
 }
 
 /** Guarda os dados novos que vieram do servidor e avisa o painel do video. */

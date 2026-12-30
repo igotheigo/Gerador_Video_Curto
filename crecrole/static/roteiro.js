@@ -2,9 +2,11 @@
 import { $, $$, api, caixa, duracao, html, pintar, plural, recado, tentar } from './nucleo.js';
 import { listaDeSons } from './efeitos.js';
 import { quieto } from './mola.js';
-import { H, mudar } from './historia.js';
+import { H, mudar, receber } from './historia.js';
+import { lerRascunho, mandarRascunho, porRascunho, tirarRascunho } from './rascunho.js';
 
 export function telaRoteiro(el) {
+  const { id } = H.d, pendente = lerRascunho(id);              // ficou texto que ainda nao chegou ao servidor
   pintar(el, html`<div class="pilha junta">
       <label class="so-leitor" for="roteiro">Roteiro, uma linha por cena</label>
       <div class="chips" role="group" aria-label="Incluir no roteiro">
@@ -12,7 +14,7 @@ export function telaRoteiro(el) {
         <button class="bt menor" data-poe=" [pausa: 1]">Pausa</button><button class="bt menor" data-poe=" [pose]">Troca de pose</button>
         <button class="bt menor" data-linha="+ ">Continuar a cena</button></div>
       <div class="papel-roteiro"><div id="espelho" aria-hidden="true"></div>
-        <textarea id="roteiro" spellcheck="true" autocapitalize="sentences" placeholder="Escreva uma frase por linha. Cada linha vira uma cena.">${H.d.roteiro}</textarea></div>
+        <textarea id="roteiro" spellcheck="true" autocapitalize="sentences" placeholder="Escreva uma frase por linha. Cada linha vira uma cena.">${pendente ? pendente.texto : H.d.roteiro}</textarea></div>
       <span id="guardado" class="leve mini" role="status"></span></div>
     <div id="contas" class="pilha junta"></div>
     <details class="ajuda folha rente"><summary>Como escrever</summary><dl>
@@ -24,18 +26,36 @@ export function telaRoteiro(el) {
       <div><dt><code>[pose]</code></dt><dd>Muda para a próxima pose naquela palavra. Sem isso, as poses dividem o tempo da cena em partes iguais.</dd></div>
       <div><dt><code># lembrete</code></dt><dd>Linha só para você. Não entra no vídeo.</dd></div></dl></details>`);
   const t = $('#roteiro'), guardado = $('#guardado');
-  let relogio, enviado = H.d.roteiro, indo = null;
+  let relogio, enviado = pendente ? null : H.d.roteiro, rev = pendente ? pendente.rev : H.d.texto_rev, indo = null, espera = 0, avisado = false;
 
   const guardar = async () => {
     clearTimeout(relogio);
     if (indo) await indo;
-    if (t.value === enviado) return;
+    if (t.value === enviado) { tirarRascunho(id); return; }
     const texto = t.value;
+    porRascunho(id, texto, rev);
     guardado.textContent = 'Guardando…';
-    indo = mudar({ roteiro: texto }).then(() => { enviado = texto; guardado.textContent = t.value === texto ? 'Guardado' : ''; if (t.isConnected) contas(); })
-      .catch((e) => { guardado.textContent = 'Não guardou'; if (e.codigo !== 401) recado(e.message, true); }).finally(() => { indo = null; });
+    indo = mandarRascunho(id).then((h) => {
+      if (!h) { guardado.textContent = 'Falta escolher qual texto fica.'; return; }
+      receber(h);
+      [enviado, rev, espera, avisado] = [h.roteiro, h.texto_rev, 0, false];
+      if (h.roteiro !== texto && t.value === texto) por0(h.roteiro);              // ficou o texto do outro aparelho
+      guardado.textContent = t.value === enviado ? 'Guardado' : '';
+      if (t.isConnected) contas();
+    }).catch(falhou).finally(() => { indo = null; });
     return indo;
   };
+  /** Sem rede, o texto ja esta neste aparelho: diz isso e continua tentando sozinho, cada vez com mais calma. */
+  const falhou = (e) => {
+    if (e.codigo === 401) { guardado.textContent = ''; return; }                  // a porta abre por cima; ao entrar, guarda de novo
+    const rede = !e.codigo || e.codigo >= 500;
+    guardado.textContent = rede ? 'Sem conexão. O texto está a salvo neste aparelho.' : 'Não guardou';
+    if (!rede || !avisado) recado(rede ? 'O servidor não respondeu. O roteiro ficou guardado neste aparelho e vai sozinho quando a conexão voltar.' : e.message, true);
+    avisado = rede;
+    espera = Math.min(30000, espera * 2 || 4000);
+    if (rede && H.sujo) relogio = setTimeout(guardar, espera);
+  };
+  const por0 = (texto) => { t.value = texto; espelhar(); };
   // Copia invisivel do texto atras do campo: numera as cenas, pinta as marcacoes e da a altura certa.
   const espelho = $('#espelho');
   const espelhar = () => {
@@ -50,7 +70,7 @@ export function telaRoteiro(el) {
     if (!document.execCommand('insertText', false, texto)) t.setRangeText(texto, a, b, 'end');      // assim o Desfazer do teclado continua valendo
     t.dispatchEvent(new Event('input'));
   };
-  t.oninput = () => { guardado.textContent = ''; clearTimeout(relogio); relogio = setTimeout(guardar, 900); espelhar(); };
+  t.oninput = () => { porRascunho(id, t.value, rev); if (!avisado) guardado.textContent = ''; clearTimeout(relogio); relogio = setTimeout(guardar, avisado ? 4000 : 900); espelhar(); };
   t.onblur = guardar;
   $$('[data-poe]', el).forEach((b) => { b.onclick = () => por(b.dataset.poe); });
   $('[data-linha]', el).onclick = () => { t.focus(); const fim = t.value.indexOf('\n', t.selectionEnd); t.selectionStart = t.selectionEnd = fim < 0 ? t.value.length : fim; por('\n' + '+ '); };
@@ -58,7 +78,11 @@ export function telaRoteiro(el) {
   const sair = () => guardar();
   addEventListener('pagehide', sair);
   addEventListener('dentro', sair);                       // a sessao tinha vencido: guarda agora o que ficou na tela
-  H.aoSair.push(() => { removeEventListener('pagehide', sair); removeEventListener('dentro', sair); return guardar(); });
+  addEventListener('online', sair);
+  H.sujo = () => t.value !== enviado;
+  H.aoSair.push(() => { clearTimeout(relogio); ['pagehide', 'dentro', 'online'].forEach((x) => removeEventListener(x, sair)); H.sujo = null; return guardar(); });            // se nao for agora, a historia continua tentando
+  if (pendente && H.falta === 'escolha') guardado.textContent = 'Falta escolher qual texto fica.';
+  else if (pendente) falhou({});                          // ao abrir a historia ja tentamos mandar, e nao foi
   contas();
   espelhar();
   if (H.linha) requestAnimationFrame(irParaLinha);              // depois que a tela nova volta para o alto

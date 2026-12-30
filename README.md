@@ -10,6 +10,7 @@ falada em destaque, os efeitos, a música e a montagem. Roda no seu servidor, se
 1. **Roteiro:** uma linha por cena.
 2. **Cenas:** em cada uma, um clipe, poses em sequência, fundo + personagem recortado ou uma imagem.
    *Enviar vários arquivos* distribui tudo pelo nome: `08.mp4`, `12 fundo.png`, `12 personagem.png`, `9-1.png`, `9-2.png`.
+   Se vierem `12.png` e `12.mp4`, a cena usa o vídeo e a imagem fica de reserva.
 3. **Voz e som:** um narrador, uma voz por personagem ou a sua gravação. Música, efeitos e estilo da legenda.
 4. **Vídeo:** prévia rápida (funciona mesmo sem imagens) e vídeo final para baixar.
 
@@ -31,6 +32,9 @@ Guarda: Abra o portão, forasteiro! [som: trombeta]
 | `# texto` | lembrete, não entra no vídeo |
 
 Tremor e som no **fim** da linha valem desde o começo da cena; no **meio**, a partir daquela palavra.
+
+**Se a conexão cair**, o roteiro fica guardado no aparelho e vai sozinho quando ela voltar. Se a mesma história foi
+mudada em dois aparelhos, a página mostra os dois textos e pergunta qual fica.
 
 ## Vídeo horizontal, para o YouTube
 
@@ -121,6 +125,21 @@ deixa o vídeo e o texto sem hashtag prontos.
 Para ligar: **Conta, Redes sociais**. É preciso uma chave de API do Buffer com `account:read`, `posts:read`,
 `posts:write`, `assets:read` e `assets:write`. Ela fica só em `dados/contas`.
 
+O que já foi ao ar começa desmarcado, e o programa pergunta antes de postar o mesmo vídeo outra vez na mesma rede.
+
+## Cópia de segurança
+
+Em **Conta, Cópia de segurança**:
+
+- **No servidor:** uma cópia por dia das histórias, das músicas e dos efeitos enviados, por 7 dias, em `dados/copias`. Os
+  arquivos iguais não ocupam espaço de novo. Com menos de 3 GB livres no disco, ficam só as 2 mais novas.
+- **Baixar tudo:** um `.zip` com roteiros, imagens, gravações, vídeos finais, músicas e efeitos da pessoa. É a única cópia
+  que sobrevive se o disco do servidor falhar.
+- **Recuperar história:** traz de volta uma apagada ou a versão de antes, sempre como história nova.
+- **Abrir cópia baixada:** traz de volta as histórias de um `.zip`, neste ou em outro Crecrole.
+
+Senhas, sessões e a chave do Buffer nunca entram nas cópias. Postagens também não: o que voltou de uma cópia não é postado de novo.
+
 ## Usuários
 
 - **Primeiro acesso:** a instalação mostra um código no terminal. Com ele você cria a conta de administrador. Para ver o
@@ -157,7 +176,7 @@ Os efeitos sonoros vêm de gravações CC0 (domínio público) e de síntese nos
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx playwright graphql-core
-.venv/bin/python -m pytest                 # ~1 min; na primeira vez baixa os modelos
+.venv/bin/python -m pytest                 # ~3 min; na primeira vez baixa os modelos
 .venv/bin/python tests/e2e.py /tmp/fotos   # percorre a página num Chromium do tamanho de um celular
 ```
 

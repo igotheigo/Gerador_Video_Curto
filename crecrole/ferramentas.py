@@ -22,6 +22,14 @@ class NaoAchei(Erro):
     """O que foi pedido nao existe (a tela recebe 404)."""
 
 
+class Conflito(Erro):
+    """Precisa de uma decisao da pessoa antes de seguir (a tela recebe 409, com os dados para decidir)."""
+
+    def __init__(self, texto, **dados):
+        super().__init__(texto)
+        self.dados = dados
+
+
 @lru_cache(maxsize=1)
 def ffmpeg():
     import imageio_ffmpeg

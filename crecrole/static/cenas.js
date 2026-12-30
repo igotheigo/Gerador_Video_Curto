@@ -42,7 +42,7 @@ async function enviarVarios() {
   const plano = await api(`historias/${H.d.id}/distribuir`, { metodo: 'POST', corpo: { nomes: arquivos.map((a) => a.name) } });
   const vai = plano.filter((p) => p.cena), sobra = plano.filter((p) => !p.cena);
   const ok = await caixa(html`<h2>${vai.length ? `Enviar ${plural(vai.length, 'arquivo', 'arquivos')}?` : 'Nenhum arquivo tem lugar'}</h2>
-    <ul class="lista">${vai.sort((a, b) => a.numero - b.numero).map((p) => html`<li><span>${p.nome}</span><span class="leve mini">Cena ${p.numero}, ${PAPEIS[p.papel]}</span></li>`)}</ul>
+    <ul class="lista">${vai.sort((a, b) => a.numero - b.numero).map((p) => html`<li><span>${p.nome}</span><span class="leve mini">Cena ${p.numero}, ${p.reserva ? 'fica de reserva: a cena usa o vídeo' : PAPEIS[p.papel]}</span></li>`)}</ul>
     ${sobra.length ? html`<p class="nota">Sem cena para ${sobra.map((p) => p.nome).join(', ')}. Confira o número no começo do nome.</p>` : ''}
     <div class="fim"><button class="bt" data-valor="">Cancelar</button>${vai.length ? html`<button class="bt forte" data-valor="sim">Enviar</button>` : ''}</div>`);
   if (!ok) return;

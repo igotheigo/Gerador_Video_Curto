@@ -59,6 +59,19 @@ def test_versao_antiga_sai_e_reserva_entra(base, monkeypatch, tmp_path):
     assert modelos.tem("x") and sorted(p.name for p in d.iterdir()) == ["certo.onnx", "pronto"] and list(tmp_path.iterdir()) == [d]
 
 
+def test_modelo_da_180_muda_de_pasta_sem_baixar(monkeypatch, tmp_path):
+    """Assim, quem volta para a 1.7.0 nao acha na pasta "voz" um modelo que ela nao sabe abrir."""
+    monkeypatch.setattr(modelos, "MODELOS", tmp_path)
+    catalogo(monkeypatch, "http://127.0.0.1:9/nada.onnx")
+    modelos.CATALOGO["x"].update(pasta="x-novo", antiga="x")
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / "pronto").write_text(modelos.CATALOGO["x"]["sha256"])
+    assert modelos.tem("x") and modelos.pasta("x") == tmp_path / "x-novo" and modelos.tem("x") and not (tmp_path / "x").exists()
+    (tmp_path / "x").mkdir()                                             # voltou para a 1.7.0, que baixou o dela, e subiu de novo
+    (tmp_path / "x" / "pronto").write_text("outro")
+    assert modelos.pasta("x") == tmp_path / "x-novo" and not (tmp_path / "x").exists()
+
+
 def test_enderecos_do_catalogo():
     itens = [x for item in modelos.CATALOGO.values() for x in (item, *item.get("reserva", ()))]
     for item in itens:

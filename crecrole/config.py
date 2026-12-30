@@ -4,7 +4,7 @@ from pathlib import Path
 
 os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")    # o onnxruntime manda dados de uso para a Microsoft se ninguem desligar
 
-VERSAO = "1.8.0"
+VERSAO = "1.8.1"
 
 DADOS = Path(os.environ.get("CRECROLE_DADOS", "/data"))
 HISTORIAS = DADOS / "historias"

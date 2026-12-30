@@ -330,6 +330,12 @@ def marcar_som(nome, uid):
         _guardar(SONS, {**d, simples(nome): uid} if uid else d)
 
 
+def anotar_copia(uid):
+    """Quando a pessoa baixou a copia de seguranca pela ultima vez."""
+    with _mexendo():
+        _guardar(CONTAS / "baixadas.json", {**(ler_json(CONTAS / "baixadas.json") or {}), uid: int(time.time())})
+
+
 def principal(args):
     if args == ["codigo"]:
         c = codigo()

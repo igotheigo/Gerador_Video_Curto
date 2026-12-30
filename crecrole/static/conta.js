@@ -1,6 +1,7 @@
 // Tela da conta: senha, sair e, para o administrador, as pessoas.
 import { $, $$, api, caixa, confirmar, cru, html, icone, mb, menu, pintar, plural, recado, tentar } from './nucleo.js';
 import { campoSenha, eu, medida, olhos } from './entrada.js';
+import { painelCopia } from './copia.js';
 
 export async function telaConta(app) {
   document.title = 'Conta | Crecrole';
@@ -14,6 +15,7 @@ export async function telaConta(app) {
         <div class="folha rente"><label class="marca"><input type="checkbox" id="solido" ${document.documentElement.classList.contains('solido') ? cru('checked') : ''}>Reduzir transparência</label></div>
         <p class="leve mini">Troca o vidro por cores cheias neste aparelho. Ajuda se a tela estiver lenta.</p>
         <div class="linha"><button class="bt" data-sair>Sair</button><button class="bt quieto" data-sair="todos">Sair de todos os aparelhos</button></div></section>
+      <section id="s-copia" class="pilha"></section>
       ${eu.admin ? html`<section id="s-pessoas" class="pilha"></section>` : ''}</div></div>`);
   olhos(app);
   $('#solido').onchange = (e) => { document.documentElement.classList.toggle('solido', e.target.checked); try { localStorage.solido = e.target.checked ? '1' : ''; } catch { /* vale ate fechar */ } };
@@ -28,7 +30,7 @@ export async function telaConta(app) {
     location.hash = '#/';
     location.reload();
   }); });
-  if (eu.admin) await listar();
+  await Promise.all([painelCopia($('#s-copia')), eu.admin && listar()]);
 }
 
 async function listar() {

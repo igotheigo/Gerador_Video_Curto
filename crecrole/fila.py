@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 
 PRIORIDADE = {"postar": -1, "recorte": 0, "medida": 0, "previa": 1, "final": 2}     # postagem tem hora: passa na frente
 
@@ -88,9 +89,16 @@ class Fila:
                 except OSError as e:
                     t.update(estado="erro", erro=f"Não consegui começar o trabalho: {e}")
                     continue
-            self._acompanhar(t)
-            if self.ao_terminar:
-                self.ao_terminar(self._ver(t))
+            try:                                       # nada que aconteca com um trabalho pode parar a fila
+                self._acompanhar(t)
+                if self.ao_terminar:
+                    self.ao_terminar(self._ver(t))
+            except Exception:                          # noqa: BLE001 - disco cheio, por exemplo
+                traceback.print_exc()
+                with self.cond:
+                    if t["estado"] == "fazendo":
+                        t.pop("proc", None)
+                        t.update(estado="erro", erro="Algo inesperado parou o trabalho. Tente de novo.")
 
     def _acompanhar(self, t):
         fim = None
@@ -98,6 +106,8 @@ class Fila:
             try:
                 d = json.loads(linha)
             except ValueError:
+                continue
+            if not isinstance(d, dict):
                 continue
             with self.cond:
                 if "etapa" in d:

@@ -38,7 +38,7 @@ def ler(hid):
 
 def salvar(h, mudou=True):
     """mudou = a alteracao muda o video (o que ja foi gerado fica marcado como antigo)."""
-    h["mudada"] = int(time.time())
+    h["mudada"] = round(time.time(), 3)            # com milesimos: duas historias no mesmo segundo nao trocam de lugar
     if mudou:
         h["rev"] = h.get("rev", 0) + 1
     gravar_json(pasta(h["id"]) / "historia.json", h)
@@ -115,6 +115,8 @@ def ler_roteiro(h, texto=None):
 
 def trocar_roteiro(h, texto):
     """Guarda o texto novo sem perder as imagens: cada cena continua com as suas, mesmo se mudar de lugar."""
+    if texto != h["roteiro"]:
+        h["texto_rev"] = h.get("texto_rev", 0) + 1       # conta so as mudancas do texto: e o que diz se outro aparelho escreveu
     h["roteiro"] = texto
     novas = ler_roteiro(h)["cenas"]
     antigas = h["cenas"] + h["guardadas"]
